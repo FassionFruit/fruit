@@ -23,7 +23,7 @@ open class FassionFruitExtension @Inject constructor(
     val bindingSourceDirectory: DirectoryProperty =
         objects.directoryProperty()
             .convention(
-                project.layout.projectDirectory.dir("src/nativeBindings/java")
+                project.layout.projectDirectory.dir("src/main/fruit")
             )
 
     fun native(action: Action<NativeExtension>) {

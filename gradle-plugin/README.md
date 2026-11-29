@@ -43,9 +43,9 @@ your-project/
 │       └── lib.rs
 ├── src/
 │   └── main/
-│       └── java/
-│   └── nativeBindings
-│       └── java/
+│       ├── java/
+│       └── fruit/
+│           └── NativeLibraries.native
 ├── build.gradle.kts
 └── settings.gradle.kts
 ```
@@ -175,7 +175,7 @@ fassionfruit {
 
 Auto-generated methods currently support `void`, 8/16/32/64-bit integers, `float`, `double`, C strings, raw pointers, C-compatible structures/unions, and one-dimensional fixed-size structure arrays. Structure and union interfaces are generated from source metadata and can be allocated with `FFM.allocateStructure(...)`. Platform-dependent C `long`, callbacks, bitfields, custom alignment, and by-value aggregate function parameters are rejected rather than assigned an incorrect ABI. Use `FFM.load(...)` with `@NativeSymbol` and the existing structure annotations for unsupported signatures.
 
-The annotated declaration itself must be an empty Java class. Kotlin source can call the generated Java static API; Kotlin classes cannot currently be used as the annotated declaration. Clang must be available on `PATH` for C/C++ metadata extraction. Configure a custom executable or extra include/define arguments when needed:
+Binding declarations in `src/main/fruit/*.native` support both `NativeLibrary(name = "ClassName", path = "native_library", package = "example.package")` and the shorthand `ClassName(path = "native_library", package = "example.package")`. One file may contain multiple declarations. The parser and Java generator are independent components. Kotlin source can call the generated Java static API. Clang must be available on `PATH` for C/C++ metadata extraction. Configure a custom executable or extra include/define arguments when needed:
 
 ```kotlin
 fassionfruit {

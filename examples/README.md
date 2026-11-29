@@ -12,7 +12,7 @@ The examples project demonstrates the FassionFruit APIs and the native auto-bind
 
 ## Native auto-binding
 
-The `native/` CMake project and `native-rust/` Cargo project are built automatically. `RustExample` and `CExample` are empty Java classes annotated with `@NativeLibrary`; the Gradle plugin generates their static methods and C-compatible structure/union interfaces from Clang and Rust AST metadata.
+The `native/` CMake project and `native-rust/` Cargo project are built automatically. The declarations in `src/main/fruit/NativeLibraries.native` define `RustExample` and `CExample`; the Gradle plugin generates their static methods and C-compatible structure/union interfaces from Clang and Rust AST metadata.
 
 ```java
 System.out.println(RustExample.add(10, 20));

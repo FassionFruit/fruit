@@ -97,11 +97,11 @@ class FassionFruitPlugin : Plugin<Project> {
             GenerateNativeBindingsTask::class.java
         ) {
             group = "fassionfruit"
-            description = "Generates static Java bindings from native metadata"
+            description = "Generates Java bindings from .native declarations and native metadata"
 
             dependsOn(nativeBuild)
 
-            sourceFiles.from(extension.bindingSourceDirectory)
+            sourceFiles.from(project.fileTree(extension.bindingSourceDirectory) { include("**/*.native") })
             metadataFiles.from(extension.native.outputDirectory)
             outputDirectory.set(generatedBindingsDirectory)
         }

@@ -1,0 +1,2 @@
+NativeLibrary(name = "CExample", path = "native_example", package = "examples.c")
+RustExample(path = "native_example_rust", package = "examples.rust")

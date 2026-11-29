@@ -67,9 +67,18 @@ abstract class NativeBuildTask @Inject constructor(
             .filter { it.isDirectory && it.walkTopDown().any { file -> file.isFile } }
         val output = outputDirectory.get().asFile
         val build = buildDirectory.get().asFile
+        val cargoMetadata = roots.mapNotNull { source ->
+            val crateName = cargoPackageName(source) ?: return@mapNotNull null
+            output.resolve("$crateName.ffm.json")
+                .takeIf { it.isFile }
+                ?.let { it.name to it.readBytes() }
+        }.toMap()
 
         output.deleteRecursively()
         output.mkdirs()
+        cargoMetadata.forEach { (fileName, contents) ->
+            output.resolve(fileName).writeBytes(contents)
+        }
         build.mkdirs()
 
         if (roots.isEmpty()) {
@@ -425,6 +434,16 @@ abstract class NativeBuildTask @Inject constructor(
         execute(source, args)
     }
 
+
+    private fun cargoPackageName(source: File): String? {
+        val manifest = File(source, "Cargo.toml")
+        if (!manifest.isFile) return null
+        val packageBlock = Regex("(?ms)^\\[package]\\s*(.*?)(?=^\\[|\\z)")
+            .find(manifest.readText())?.groupValues?.get(1) ?: return null
+        return Regex("(?m)^\\s*name\\s*=\\s*\"([^\"]+)\"")
+            .find(packageBlock)?.groupValues?.get(1)?.replace('-', '_')
+    }
+
     private fun buildWithCargo(
         source: File,
         output: File,
@@ -453,6 +472,10 @@ abstract class NativeBuildTask @Inject constructor(
         }
 
         args.addAll(arguments.get())
+        val crateName = cargoPackageName(source)
+        if (crateName != null && !output.resolve("$crateName.ffm.json").isFile) {
+            execute(source, listOf("cargo", "clean"), env)
+        }
         execute(source, args, env)
 
         val profileDirectory = cargoTargetDirectory
