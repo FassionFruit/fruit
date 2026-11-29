@@ -45,9 +45,7 @@ java {
 }
 
 object Meta {
-    const val GROUP = "io.github.fassionfruit"
     const val ARTIFACT_ID = "api"
-    const val VERSION = "0.5.0"
 
     const val DESC = "FassionFruit Java FFM binding API"
     const val LICENSE = "Apache License, Version 2.0"
@@ -57,9 +55,9 @@ object Meta {
 }
 
 sonatypeCentralPublishExtension {
-    groupId.set(Meta.GROUP)
+    groupId.set(rootProject.group.toString())
     artifactId.set(Meta.ARTIFACT_ID)
-    version.set(Meta.VERSION)
+    version.set(rootProject.version.toString())
 
     componentType.set("java")
     publishingType.set("USER_MANAGED")
