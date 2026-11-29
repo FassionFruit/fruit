@@ -9,7 +9,7 @@ plugins {
 
 
 group = "io.github.fassionfruit"
-version = "0.5.1"
+version = "0.5.2"
 
 repositories {
     mavenCentral()
