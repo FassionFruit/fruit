@@ -45,6 +45,10 @@ The examples project is not included in Maven publications; only `api` and `core
 
 ### Cross-platform native build configuration
 
-The example Gradle project selects all currently supported targets: Windows x64/ARM64, Linux x64/ARM64, and macOS x64/ARM64. Cargo receives the matching Rust triple. The CMake example uses Clang's target support and sets CMake's target OS and processor for each build.
+By default, the examples build for the current OS so `:examples:build` works without cross-compilation SDKs. Select one or more cross-platform targets with the `fassionfruit.targets` Gradle property. The full supported list is Windows x64/ARM64, Linux x64/ARM64, and macOS x64/ARM64:
 
-Cross builds still need the target toolchain and SDKs installed. Set `FASSIONFRUIT_CMAKE_TOOLCHAIN_WINDOWS_X64`, `FASSIONFRUIT_CMAKE_TOOLCHAIN_WINDOWS_ARM64`, `FASSIONFRUIT_CMAKE_TOOLCHAIN_LINUX_X64`, `FASSIONFRUIT_CMAKE_TOOLCHAIN_LINUX_ARM64`, `FASSIONFRUIT_CMAKE_TOOLCHAIN_MACOS_X64`, or `FASSIONFRUIT_CMAKE_TOOLCHAIN_MACOS_ARM64` to supply target-specific CMake toolchain files. These environment values are passed into `fassionfruit.native.build.toolchainFiles`. Rust targets must be installed with `rustup target add` before building. The current example configuration demonstrates all target wiring; a complete six-platform build depends on the host's cross toolchains and SDK availability.
+```bash
+./gradlew :examples:build -Pfassionfruit.targets=windowsX64,windowsArm64,linuxX64,linuxArm64,macosX64,macosArm64
+```
+
+Cargo receives the matching Rust triple. The CMake example uses Clang's target support and sets CMake's target OS and processor for each build. Cross builds still need the target toolchain and SDKs installed. Set `FASSIONFRUIT_CMAKE_TOOLCHAIN_WINDOWS_X64`, `FASSIONFRUIT_CMAKE_TOOLCHAIN_WINDOWS_ARM64`, `FASSIONFRUIT_CMAKE_TOOLCHAIN_LINUX_X64`, `FASSIONFRUIT_CMAKE_TOOLCHAIN_LINUX_ARM64`, `FASSIONFRUIT_CMAKE_TOOLCHAIN_MACOS_X64`, or `FASSIONFRUIT_CMAKE_TOOLCHAIN_MACOS_ARM64` to supply target-specific CMake toolchain files. These environment values are passed into `fassionfruit.native.build.toolchainFiles`. Rust targets must be installed with `rustup target add` before cross-building.
