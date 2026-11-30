@@ -251,12 +251,14 @@ This project is licensed under the MIT License.
 
 ### Cross-platform native targets
 
-Use `target(...)` inside `fassionfruit.native` to build and package several platform variants in one invocation:
+Use `target(...)` inside `fassionfruit.native.build` to build and package several platform variants in one invocation:
 
 ```kotlin
 fassionfruit {
     native {
-        target("windowsX64", "linuxX64", "macosArm64")
+        build {
+            target("windowsX64", "linuxX64", "macosArm64")
+        }
     }
 }
 ```

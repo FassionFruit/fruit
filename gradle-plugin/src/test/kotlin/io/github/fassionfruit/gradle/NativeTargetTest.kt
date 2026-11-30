@@ -15,6 +15,14 @@ class NativeTargetTest {
     }
 
     @Test
+    fun acceptsTargetsInsideBuildOptions() {
+        val project = org.gradle.testfixtures.ProjectBuilder.builder().build()
+        val options = project.objects.newInstance(NativeBuildOptions::class.java, project.objects)
+        options.target("windowsX64", "linuxX64", "windowsX64")
+        assertEquals(listOf(NativeTarget.WINDOWS_X64, NativeTarget.LINUX_X64), options.targets.get())
+    }
+
+    @Test
     fun rejectsUnknownDslNames() {
         assertThrows(GradleException::class.java) { NativeTarget.fromDslName("freebsdX64") }
     }

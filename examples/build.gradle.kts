@@ -25,13 +25,6 @@ tasks.test {
     jvmArgs("--enable-native-access=ALL-UNNAMED")
 }
 
-val configuredNativeTargets = providers.gradleProperty("fassionfruit.targets")
-    .orNull
-    ?.split(",")
-    ?.map(String::trim)
-    ?.filter(String::isNotEmpty)
-    .orEmpty()
-
 val configuredCmakeToolchains = listOf(
     "windowsX64", "windowsArm64", "linuxX64", "linuxArm64", "macosX64", "macosArm64"
 ).mapNotNull { targetName ->
@@ -41,14 +34,11 @@ val configuredCmakeToolchains = listOf(
 
 fassionfruit {
     native {
-        if (configuredNativeTargets.isNotEmpty()) {
-            target(*configuredNativeTargets.toTypedArray())
-        }
-
         sourceDirectory.set(layout.projectDirectory.dir("native"))
         additionalSourceDirectories.from(layout.projectDirectory.dir("native-rust"))
 
         build {
+            target("windowsX64", "windowsArm64", "linuxX64", "linuxArm64", "macosX64", "macosArm64")
             system.set(NativeBuildSystem.AUTO)
             profile.set("Release")
             toolchainFiles.set(configuredCmakeToolchains)

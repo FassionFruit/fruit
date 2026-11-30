@@ -61,7 +61,7 @@ class FassionFruitPlugin : Plugin<Project> {
             clangCommand.set(extension.native.build.clangCommand)
             environment.set(extension.native.build.environment)
             target.set(extension.native.build.target)
-            nativeTargets.set(extension.native.targets)
+            nativeTargets.set((extension.native.targets.get() + extension.native.build.targets.get()).distinct())
             cmakeToolchainFiles.set(extension.native.build.toolchainFiles)
 
             onlyIf("Native project is not empty") {
@@ -80,7 +80,7 @@ class FassionFruitPlugin : Plugin<Project> {
 
             inputDirectory.set(extension.native.outputDirectory)
             targetTriple.set(extension.native.build.target)
-            nativeTargets.set(extension.native.targets)
+            nativeTargets.set((extension.native.targets.get() + extension.native.build.targets.get()).distinct())
             targetOs.set(extension.native.packaging.os)
             targetArchitecture.set(extension.native.packaging.architecture)
 
