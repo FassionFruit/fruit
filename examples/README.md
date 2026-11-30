@@ -7,12 +7,12 @@ The examples project demonstrates the FassionFruit APIs and the native auto-bind
 - `examples.pointers`: `MemorySegment` pointers
 - `examples.structures`: native structures
 - `examples.unions`: native unions
-- `examples.callbacks`: Java callbacks called from C
+- `examples.callbacks`: Java callbacks called from Rust through the C ABI
 - `examples.critical`: short critical downcalls
 
 ## Native auto-binding
 
-The `native/` CMake project and `native-rust/` Cargo project are built automatically. The declarations in `src/main/fruit/NativeLibraries.native` define `RustExample` and `CExample`; the Gradle plugin generates their static methods and C-compatible structure/union interfaces from Clang and Rust AST metadata.
+The single `native/` Cargo project exports the C ABI used by both example APIs. `CExample` and `RustExample` are generated from the same library metadata, and the Gradle plugin reads that metadata directly from Rust source, so no `build.rs` is needed.
 
 ```java
 System.out.println(RustExample.add(10, 20));
@@ -29,36 +29,61 @@ Build and test the generated bindings:
 ./gradlew :examples:jar
 ```
 
-`NativeAutoBindingTest` verifies Rust and C downcalls, strings, structures, unions, and fixed-size arrays. The test task enables Java native access for the FFM linker. The JAR task packages native libraries under `META-INF/fassionfruit/native/<os>-<architecture>/` and metadata under `META-INF/fassionfruit/metadata/`.
+`NativeAutoBindingTest` verifies both Rust libraries through their C ABI, including strings, structures, unions, and fixed-size arrays. The test task enables Java native access for the FFM linker. The JAR task packages native libraries under `META-INF/fassionfruit/native/<os>-<architecture>/` and metadata under `META-INF/fassionfruit/metadata/`.
 
 For a direct run from compiled classes on Linux, use the generated native output directories:
 
 ```bash
 java \
   --enable-native-access=ALL-UNNAMED \
-  -Djava.library.path=build/fassionfruit/native:build/fassionfruit/native/cargo-1-native-rust/release \
+  -Djava.library.path=build/fassionfruit/native/native/linux-x86_64 \
   -cp build/classes/java/main:build/resources/main \
   examples.rust.AutoBindingExample
 ```
 
 The examples project is not included in Maven publications; only `api` and `core` are published by the root build.
 
-### Cross-platform native build configuration
+## Cross-platform native builds
 
-The example config uses the supported target DSL inside `build {}` and selects Windows x64/ARM64, Linux x64/ARM64, and macOS x64/ARM64 for its JAR:
+To build and package the example libraries for multiple platforms, add the targets to the native build configuration in `examples/build.gradle.kts`:
 
 ```kotlin
+import io.github.fassionfruit.gradle.NativeBuildSystem
+import io.github.fassionfruit.gradle.Platforms
+
 fassionfruit {
     native {
+        sourceDirectory.set(layout.projectDirectory.dir("native"))
+
         build {
-            target("windowsX64", "windowsArm64", "linuxX64", "linuxArm64", "macosX64", "macosArm64")
+            system.set(NativeBuildSystem.CROSS)
+            profile.set("Release")
+            target(
+                Platforms.WINDOWS_X86_64,
+                Platforms.WINDOWS_ARM64,
+                Platforms.MACOS_X86_64,
+                Platforms.MACOS_ARM64,
+                Platforms.LINUX_X86_64,
+                Platforms.LINUX_ARM64,
+            )
         }
     }
 }
 ```
 
+The build runs once per selected target and packages the library under `META-INF/fassionfruit/native/<os>-<architecture>/`. Install Cross and a container engine to build selected Rust targets:
+
+```bash
+cargo install cross --locked
+rustup target add x86_64-pc-windows-gnu aarch64-pc-windows-msvc \
+  x86_64-apple-darwin aarch64-apple-darwin \
+  x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu
+```
+
+Cross supplies target linkers for supported targets. Apple targets require a custom Cross image containing a macOS SDK; Cross does not distribute Apple SDK images. Configure those images in `Cross.toml` before selecting the macOS targets.
+
+Run the example packaging task with:
+
 ```bash
 ./gradlew :examples:jar
 ```
-
-Cargo receives the matching Rust triple. The CMake example uses Clang's target support and sets CMake's target OS and processor for each build. Cross builds still need the target toolchain and SDKs installed. Set `FASSIONFRUIT_CMAKE_TOOLCHAIN_WINDOWS_X64`, `FASSIONFRUIT_CMAKE_TOOLCHAIN_WINDOWS_ARM64`, `FASSIONFRUIT_CMAKE_TOOLCHAIN_LINUX_X64`, `FASSIONFRUIT_CMAKE_TOOLCHAIN_LINUX_ARM64`, `FASSIONFRUIT_CMAKE_TOOLCHAIN_MACOS_X64`, or `FASSIONFRUIT_CMAKE_TOOLCHAIN_MACOS_ARM64` to supply target-specific CMake toolchain files. These environment values are passed into `fassionfruit.native.build.toolchainFiles`. Rust targets must be installed with `rustup target add` before cross-building.

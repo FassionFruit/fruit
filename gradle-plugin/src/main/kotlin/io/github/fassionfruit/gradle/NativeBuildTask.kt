@@ -9,6 +9,7 @@ import org.gradle.api.provider.MapProperty
 import org.gradle.api.provider.Property
 import groovy.json.JsonOutput
 import groovy.json.JsonSlurper
+import org.gradle.api.file.FileTree
 import org.gradle.api.tasks.*
 import org.gradle.process.ExecOperations
 import java.io.ByteArrayOutputStream
@@ -26,9 +27,19 @@ abstract class NativeBuildTask @Inject constructor(
     @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val sourceFiles: ConfigurableFileCollection
 
+    @get:Internal
+    abstract val additionalSourceDirectories: ConfigurableFileCollection
+
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.RELATIVE)
-    abstract val additionalSourceDirectories: ConfigurableFileCollection
+    val additionalSourceFiles: FileTree
+        get() = additionalSourceDirectories.asFileTree.matching {
+            exclude(
+                "**/.gradle/**",
+                "**/build/**",
+                "**/.git/**"
+            )
+        }
 
     @get:OutputDirectory
     abstract val outputDirectory: DirectoryProperty
@@ -61,13 +72,13 @@ abstract class NativeBuildTask @Inject constructor(
     abstract val target: Property<String>
 
     @get:Input
-    abstract val nativeTargets: ListProperty<NativeTarget>
+    abstract val nativeTargets: ListProperty<Platforms>
 
     @get:Input
     abstract val cmakeToolchainFiles: MapProperty<String, String>
 
     private var activeTarget: String = ""
-    private var activeNativeTarget: NativeTarget? = null
+    private var activeNativeTarget: Platforms? = null
 
     @TaskAction
     fun buildNative() {
@@ -76,18 +87,8 @@ abstract class NativeBuildTask @Inject constructor(
             .filter { it.isDirectory && it.walkTopDown().any { file -> file.isFile } }
         val output = outputDirectory.get().asFile
         val build = buildDirectory.get().asFile
-        val cargoMetadata = roots.mapNotNull { source ->
-            val crateName = cargoPackageName(source) ?: return@mapNotNull null
-            output.resolve("$crateName.ffm.json")
-                .takeIf { it.isFile }
-                ?.let { it.name to it.readBytes() }
-        }.toMap()
-
         output.deleteRecursively()
         output.mkdirs()
-        cargoMetadata.forEach { (fileName, contents) ->
-            output.resolve(fileName).writeBytes(contents)
-        }
         build.mkdirs()
 
         if (roots.isEmpty()) {
@@ -95,28 +96,96 @@ abstract class NativeBuildTask @Inject constructor(
             return
         }
 
-        val selectedTargets = nativeTargets.get().ifEmpty { listOf<NativeTarget?>(null) }
+        additionalSourceDirectories.from(
+            project.fileTree(sourceDirectory) {
+                exclude(
+                    "**/.gradle/**",
+                    "**/build/**",
+                    "**/.git/**"
+                )
+            }
+        )
+
         roots.forEachIndexed { index, source ->
+            val selectedTargets = nativeTargets.get().ifEmpty { listOf<Platforms?>(null) }
             selectedTargets.forEach { selectedTarget ->
             activeNativeTarget = selectedTarget
             activeTarget = selectedTarget?.rustTargetTriple ?: target.get()
             val targetOutput = if (selectedTarget == null) output else output.resolve("native/${selectedTarget.os}-${selectedTarget.architecture}").apply { mkdirs() }
             val buildSystem = resolveBuildSystem(source)
-            val targetSuffix = selectedTarget?.let { "-${it.os}-${it.architecture}" }.orEmpty()
-            val buildRoot = build.resolve("${index}-${source.name}$targetSuffix")
+            val buildRoot = build.resolve("${index}-${source.name}${selectedTarget?.let { "-${it.os}-${it.architecture}" }.orEmpty()}")
+            prepareBuildRoot(buildRoot, buildSystem, selectedTarget)
+            if (buildSystem == NativeBuildSystem.CMAKE && selectedTarget != null) {
+                requireCmakeToolchain(selectedTarget)
+            }
             logger.lifecycle("FassionFruit: building ${source.absolutePath} with $buildSystem")
             when (buildSystem) {
                 NativeBuildSystem.CMAKE -> {
                     buildWithCMake(source, buildRoot, targetOutput)
-                    generateClangMetadata(source, buildRoot, output)
+                    generateClangMetadata(source, buildRoot, targetOutput)
                 }
-                NativeBuildSystem.CARGO -> buildWithCargo(source, targetOutput, buildRoot)
+                NativeBuildSystem.CARGO, NativeBuildSystem.CROSS -> {
+                    buildWithCargo(source, targetOutput, buildRoot)
+                    generateRustMetadata(source, targetOutput)
+                }
                 NativeBuildSystem.MAKE -> buildWithMake(source, targetOutput)
                 NativeBuildSystem.CUSTOM -> buildWithCustomCommand(source, targetOutput)
                 NativeBuildSystem.AUTO -> error("Unresolved build system")
             }
             }
         }
+    }
+
+    private fun requireCmakeToolchain(target: Platforms) {
+        val configuredFile = cmakeToolchainFiles.get()[target.dslName]
+        if (configuredFile != null) {
+            if (!File(configuredFile).isFile) {
+                throw GradleException("CMake toolchain file for ${target.dslName} does not exist: $configuredFile")
+            }
+            return
+        }
+
+        if (target == Platforms.WINDOWS_X86_64 && executableOnPath("x86_64-w64-mingw32-gcc")) return
+
+        val osName = System.getProperty("os.name")
+        val hostOs = when {
+            osName.contains("win", true) -> "windows"
+            osName.contains("mac", true) || osName.contains("darwin", true) -> "macos"
+            else -> "linux"
+        }
+        val hostArch = when (System.getProperty("os.arch").lowercase()) {
+            "amd64", "x86_64", "x64" -> "x86_64"
+            "aarch64", "arm64" -> "aarch64"
+            else -> System.getProperty("os.arch").lowercase()
+        }
+        if (target.os == hostOs && target.architecture == hostArch) return
+
+        throw GradleException(
+            "No CMake cross-compiler is configured for ${target.dslName}. " +
+                "Set FASSIONFRUIT_CMAKE_TOOLCHAIN_${target.dslName.replace(Regex("([a-z])([A-Z])"), "$1_$2").uppercase()} " +
+                "to a valid CMake toolchain file."
+        )
+    }
+
+    private fun executableOnPath(executable: String): Boolean =
+        (System.getenv("PATH") ?: "").split(File.pathSeparator).any { File(it, executable).canExecute() }
+
+    private fun prepareBuildRoot(buildRoot: File, buildSystem: NativeBuildSystem, selectedTarget: Platforms?) {
+        val toolchainFile = selectedTarget?.let { cmakeToolchainFiles.get()[it.dslName] }.orEmpty()
+        val signature = listOf(
+            buildSystem.name,
+            activeTarget,
+            selectedTarget?.cmakeSystemName.orEmpty(),
+            selectedTarget?.cmakeProcessor.orEmpty(),
+            toolchainFile
+        ).joinToString("\n")
+        val marker = buildRoot.resolve(".fassionfruit-build-config")
+        val existing = marker.takeIf { it.isFile }?.readText()
+        if (buildRoot.exists() && (existing == null && buildRoot.listFiles().orEmpty().isNotEmpty() || existing != null && existing != signature)) {
+            buildRoot.deleteRecursively()
+        }
+        buildRoot.mkdirs()
+        marker.writeText(signature)
     }
 
 
@@ -149,10 +218,8 @@ abstract class NativeBuildTask @Inject constructor(
             try {
                 execOperations.exec {
                     workingDir(source)
-                    val targetArgs = activeNativeTarget?.let { listOf("--target=${it.rustTargetTriple}") }.orEmpty()
                     commandLine(
-                        listOf(clangCommand.get()) + targetArgs +
-                            listOf("-Xclang", "-ast-dump=json", "-fsyntax-only", "-I${source.absolutePath}", "-I${build.absolutePath}") +
+                        listOf(clangCommand.get(), "-Xclang", "-ast-dump=json", "-fsyntax-only", "-I${source.absolutePath}", "-I${build.absolutePath}") +
                             clangArguments.get() + sourceFile.absolutePath
                     )
                     standardOutput = stdout
@@ -283,7 +350,7 @@ abstract class NativeBuildTask @Inject constructor(
                             mapOf(
                                 "version" to 1,
                                 "abi" to "C",
-                                "target" to (activeNativeTarget?.rustTargetTriple ?: activeTarget.takeIf { it.contains('-') } ?: System.getProperty("os.arch") + "-" + System.getProperty("os.name")),
+            "target" to (activeNativeTarget?.rustTargetTriple ?: activeTarget.takeIf { it.isNotBlank() } ?: System.getProperty("os.arch") + "-" + System.getProperty("os.name")),
                                 "pointerWidth" to targetPointerWidth(),
                                 "library" to library,
                                 "functions" to mergedFunctions,
@@ -292,6 +359,81 @@ abstract class NativeBuildTask @Inject constructor(
                         )
                     )
                 )
+            }
+        }
+    }
+
+    private fun generateRustMetadata(source: File, output: File) {
+        val rustFiles = source.resolve("src").walkTopDown().filter { it.isFile && it.extension == "rs" }.toList()
+        if (rustFiles.isEmpty()) return
+        val sourceText = rustFiles.joinToString("\n") { it.readText() }
+        val structureNames = Regex("#\\[repr\\(C(?:,\\s*packed(?:\\(\\d+\\))?)?\\)\\]\\s*pub\\s+(?:struct|union)\\s+(\\w+)")
+            .findAll(sourceText).map { it.groupValues[1] }.toSet()
+        val structures = mutableListOf<Map<String, Any>>()
+        val aggregatePattern = Regex("(?s)#\\[repr\\(C(?:,\\s*packed(?:\\(\\d+\\))?)?\\)\\]\\s*pub\\s+(struct|union)\\s+(\\w+)\\s*\\{([^}]*)}")
+        aggregatePattern.findAll(sourceText).forEach { match ->
+            val fields = Regex("pub\\s+(\\w+)\\s*:\\s*([^,]+),?").findAll(match.groupValues[3]).map { field ->
+                mapOf("name" to field.groupValues[1], "type" to (mapRustType(field.groupValues[2].trim(), structureNames) ?: "unsupported"))
+            }.toList()
+            if (fields.isNotEmpty()) structures.add(
+                mapOf("name" to match.groupValues[2], "kind" to match.groupValues[1], "representation" to "C", "packed" to match.value.contains("packed"), "fields" to fields)
+            )
+        }
+
+        val functions = mutableListOf<Map<String, Any>>()
+        val functionPattern = Regex("(?s)#\\[no_mangle]\\s*pub\\s+(?:unsafe\\s+)?extern\\s+\\\"C\\\"\\s+fn\\s+(\\w+)\\s*\\((.*?)\\)\\s*(?:->\\s*([^\\{]+))?\\s*\\{")
+        functionPattern.findAll(sourceText).forEach { match ->
+            val name = match.groupValues[1]
+            val parameters = mutableListOf<Map<String, String>>()
+            var supported = true
+            match.groupValues[2].split(',').map(String::trim).filter(String::isNotEmpty).forEachIndexed { index, parameter ->
+                val separator = parameter.indexOf(':')
+                if (separator < 1) { supported = false; return@forEachIndexed }
+                val parameterName = parameter.substring(0, separator).trim().removePrefix("mut ")
+                val parameterType = mapRustType(parameter.substring(separator + 1).trim(), structureNames)
+                if (parameterType == null) supported = false
+                else parameters.add(mapOf("name" to parameterName.ifBlank { "arg$index" }, "type" to parameterType))
+            }
+            val returnType = mapRustType(match.groupValues[3].ifBlank { "()" }.trim(), structureNames)
+            if (supported && returnType != null) functions.add(
+                mapOf("name" to name, "symbol" to name, "abi" to "C", "return" to returnType, "parameters" to parameters)
+            )
+        }
+
+        val crateName = cargoPackageName(source) ?: source.name
+        val metadata = mapOf(
+            "version" to 1,
+            "abi" to "C",
+            "target" to (activeNativeTarget?.rustTargetTriple ?: System.getProperty("os.arch") + "-" + System.getProperty("os.name")),
+            "pointerWidth" to if (activeTarget.startsWith("i386") || activeTarget.startsWith("arm-") || activeTarget.startsWith("i686")) 32 else 64,
+            "library" to crateName,
+            "functions" to functions,
+            "structures" to structures
+        )
+        output.mkdirs()
+        output.resolve("$crateName.ffm.json").writeText(JsonOutput.prettyPrint(JsonOutput.toJson(metadata)))
+    }
+
+    private fun mapRustType(raw: String, structures: Set<String>): String? {
+        val type = raw.replace(" ", "")
+        return when (type) {
+            "()" -> "void"
+            "i8", "u8" -> "i8"
+            "i16", "u16" -> "i16"
+            "i32", "u32" -> "i32"
+            "i64", "u64" -> "i64"
+            "f32" -> "f32"
+            "f64" -> "f64"
+            "*constc_char" -> "string"
+            else -> when {
+                type.startsWith("*const") -> "pointer<${mapRustType(type.removePrefix("*const"), structures) ?: "opaque"}>"
+                type.startsWith("*mut") -> "pointer<${mapRustType(type.removePrefix("*mut"), structures) ?: "opaque"}>"
+                type.startsWith("[") && type.endsWith("]") -> {
+                    val parts = type.removePrefix("[").removeSuffix("]").split(';', limit = 2)
+                    if (parts.size != 2) null else mapRustType(parts[0], structures)?.let { "array<$it,${parts[1]}>" }
+                }
+                type in structures -> "struct:$type"
+                else -> null
             }
         }
     }
@@ -421,14 +563,6 @@ abstract class NativeBuildTask @Inject constructor(
         val outputPath = output.absolutePath
         val config = profile.get().uppercase()
 
-        val selectedTarget = activeNativeTarget
-        val targetArguments = if (selectedTarget == null) emptyList() else buildList {
-            add("-DCMAKE_SYSTEM_NAME=${selectedTarget.cmakeSystemName}")
-            add("-DCMAKE_SYSTEM_PROCESSOR=${selectedTarget.cmakeProcessor}")
-            add("-DCMAKE_C_COMPILER=${clangCommand.get()}")
-            add("-DCMAKE_C_COMPILER_TARGET=${selectedTarget.rustTargetTriple}")
-            cmakeToolchainFiles.get()[selectedTarget.dslName]?.let { add("-DCMAKE_TOOLCHAIN_FILE=$it") }
-        }
         execute(
             source,
             listOf(
@@ -441,9 +575,19 @@ abstract class NativeBuildTask @Inject constructor(
                 "-DCMAKE_ARCHIVE_OUTPUT_DIRECTORY=$outputPath",
                 "-DCMAKE_RUNTIME_OUTPUT_DIRECTORY_$config=$outputPath",
                 "-DCMAKE_LIBRARY_OUTPUT_DIRECTORY_$config=$outputPath",
-                "-DCMAKE_ARCHIVE_OUTPUT_DIRECTORY_$config=$outputPath",
-            ) + targetArguments + (selectedTarget?.let { listOf("-DFASSIONFRUIT_TARGET_TRIPLE=${it.rustTargetTriple}") } ?: emptyList()),
-            buildEnvironment(output) + (selectedTarget?.let { mapOf("FASSIONFRUIT_TARGET_TRIPLE" to it.rustTargetTriple) } ?: emptyMap())
+                "-DCMAKE_ARCHIVE_OUTPUT_DIRECTORY_$config=$outputPath"
+            ) + (activeNativeTarget?.let { target -> buildList {
+                add("-DCMAKE_SYSTEM_NAME=${target.cmakeSystemName}")
+                add("-DCMAKE_SYSTEM_PROCESSOR=${target.cmakeProcessor}")
+                if (target == Platforms.WINDOWS_X86_64) {
+                    add("-DCMAKE_C_COMPILER=x86_64-w64-mingw32-gcc")
+                } else {
+                    add("-DCMAKE_C_COMPILER_TARGET=${target.rustTargetTriple}")
+                }
+                add("-DFASSIONFRUIT_TARGET_TRIPLE=${target.rustTargetTriple}")
+                cmakeToolchainFiles.get()[target.dslName]?.let { add("-DCMAKE_TOOLCHAIN_FILE=$it") }
+            } } ?: emptyList()),
+            buildEnvironment(output) + (activeNativeTarget?.let { mapOf("FASSIONFRUIT_TARGET_TRIPLE" to it.rustTargetTriple) } ?: emptyMap())
         )
 
         val args = mutableListOf(
@@ -486,7 +630,11 @@ abstract class NativeBuildTask @Inject constructor(
         env["FASSIONFRUIT_METADATA_DIR"] = output.absolutePath
 
         val selectedProfile = profile.get().lowercase()
-        val args = mutableListOf("cargo", "build")
+        val executable = if (buildSystem.get() == NativeBuildSystem.CROSS) "cross" else "cargo"
+        if (executable == "cross" && !executableOnPath(executable)) {
+            throw GradleException("The CROSS build system requires the 'cross' command. Install it with: cargo install cross --locked")
+        }
+        val args = mutableListOf(executable, "build")
 
         when (selectedProfile) {
             "release" -> args.add("--release")
@@ -499,10 +647,6 @@ abstract class NativeBuildTask @Inject constructor(
         }
 
         args.addAll(arguments.get())
-        val crateName = cargoPackageName(source)
-        if (crateName != null && !output.resolve("$crateName.ffm.json").isFile) {
-            execute(source, listOf("cargo", "clean"), env)
-        }
         execute(source, args, env)
 
         val profileDirectory = cargoTargetDirectory
@@ -529,8 +673,6 @@ abstract class NativeBuildTask @Inject constructor(
         output: File
     ) {
         val args = mutableListOf("make")
-        val makeEnvironment = buildEnvironment(output).toMutableMap()
-        activeNativeTarget?.let { makeEnvironment["FASSIONFRUIT_TARGET_TRIPLE"] = it.rustTargetTriple }
 
         if (target.get().isNotBlank()) {
             args.add(target.get())
@@ -538,7 +680,8 @@ abstract class NativeBuildTask @Inject constructor(
 
         args.addAll(arguments.get())
 
-        execute(source, args, makeEnvironment)
+        val extra = activeNativeTarget?.let { mapOf("FASSIONFRUIT_TARGET_TRIPLE" to it.rustTargetTriple) } ?: emptyMap()
+        execute(source, args, buildEnvironment(output) + extra)
     }
 
     private fun buildWithCustomCommand(

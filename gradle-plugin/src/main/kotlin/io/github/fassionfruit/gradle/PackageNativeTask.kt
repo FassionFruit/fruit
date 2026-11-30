@@ -25,7 +25,7 @@ abstract class PackageNativeTask : DefaultTask() {
     abstract val targetTriple: Property<String>
 
     @get:Input
-    abstract val nativeTargets: org.gradle.api.provider.ListProperty<NativeTarget>
+    abstract val nativeTargets: org.gradle.api.provider.ListProperty<Platforms>
 
     @get:Input
     abstract val targetOs: Property<String>
@@ -156,21 +156,32 @@ abstract class PackageNativeTask : DefaultTask() {
         )
     }
 
-
     private fun packageSelectedTargets(inputRoot: Path, outputRoot: Path) {
-        val libraries = Files.walk(inputRoot).use { paths -> paths.filter { Files.isRegularFile(it) && isNativeLibrary(it) }.toList() }
+        val libraries = Files.walk(inputRoot).use { paths ->
+            paths.filter { Files.isRegularFile(it) && isNativeLibrary(it) }.toList()
+        }
         if (libraries.isEmpty()) throw GradleException("No native libraries found under $inputRoot")
         if (Files.exists(outputRoot)) outputRoot.toFile().deleteRecursively()
         val nativeRoot = outputRoot.resolve("native")
         val metadataRoot = outputRoot.resolve("metadata")
-        Files.createDirectories(nativeRoot); Files.createDirectories(metadataRoot)
-        libraries.forEach { file ->
-            val relative = inputRoot.relativize(file)
-            val destination = if (relative.nameCount > 1 && relative.getName(0).toString() == "native") nativeRoot.resolve(relative.subpath(1, relative.nameCount)) else nativeRoot.resolve("${normalizePlatform(System.getProperty("os.name"), System.getProperty("os.arch")).let { it.first + "-" + it.second }}").resolve(file.fileName)
+        Files.createDirectories(nativeRoot)
+        Files.createDirectories(metadataRoot)
+        libraries.forEach { library ->
+            val relative = inputRoot.relativize(library)
+            val platformDirectory = if (relative.nameCount >= 3 && relative.getName(0).toString() == "native") {
+                relative.subpath(1, relative.nameCount - 1).toString()
+            } else {
+                throw GradleException("Cross-target library is missing its platform directory: $library")
+            }
+            val destination = nativeRoot.resolve(platformDirectory).resolve(library.fileName)
             Files.createDirectories(destination.parent)
-            Files.copy(file, destination, StandardCopyOption.REPLACE_EXISTING)
+            Files.copy(library, destination, StandardCopyOption.REPLACE_EXISTING)
+            logger.lifecycle("FassionFruit: packaged ${library.fileName} for $platformDirectory")
         }
-        Files.walk(inputRoot).use { paths -> paths.filter { Files.isRegularFile(it) && it.fileName.toString().endsWith(".ffm.json", true) }.forEach { Files.copy(it, metadataRoot.resolve(it.fileName), StandardCopyOption.REPLACE_EXISTING) } }
+        Files.walk(inputRoot).use { paths ->
+            paths.filter { Files.isRegularFile(it) && it.fileName.toString().endsWith(".ffm.json", true) }
+                .forEach { Files.copy(it, metadataRoot.resolve(it.fileName), StandardCopyOption.REPLACE_EXISTING) }
+        }
         logger.lifecycle("FassionFruit: packaged ${libraries.size} native libraries for ${nativeTargets.get().joinToString { it.dslName }}")
     }
 

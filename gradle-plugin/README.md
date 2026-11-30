@@ -87,6 +87,7 @@ The plugin supports the following build systems:
 | `AUTO` | Automatically detects the build system |
 | `CMAKE` | Uses CMake |
 | `CARGO` | Uses Cargo |
+| `CROSS` | Uses the `cross` Cargo subcommand and a container engine for target cross-compilation |
 | `MAKE` | Uses Make |
 | `CUSTOM` | Executes a custom command |
 
@@ -248,19 +249,3 @@ Static libraries are not packaged as runtime native libraries.
 ## License
 
 This project is licensed under the MIT License.
-
-### Cross-platform native targets
-
-Use `target(...)` inside `fassionfruit.native.build` to build and package several platform variants in one invocation:
-
-```kotlin
-fassionfruit {
-    native {
-        build {
-            target("windowsX64", "linuxX64", "macosArm64")
-        }
-    }
-}
-```
-
-Supported names are `windowsX64`, `windowsArm64`, `linuxX64`, `linuxArm64`, `macosX64`, and `macosArm64`. Cargo builds receive each target's Rust target triple. Make and custom commands receive the selected triple in `FASSIONFRUIT_TARGET_TRIPLE`; CMake receives it as the same environment variable and as `FASSIONFRUIT_TARGET_TRIPLE` in its configure arguments. Cross compilers and any required CMake toolchain files must be installed/configured by the project. With no `target(...)` call, the existing current-platform build behavior is retained.

@@ -55,13 +55,6 @@ open class NativeExtension @Inject constructor(
                 project.layout.buildDirectory.dir("fassionfruit/native-build")
             )
 
-    val targets: ListProperty<NativeTarget> = objects.listProperty(NativeTarget::class.java).convention(emptyList())
-
-    /** Select one or more cross-compilation targets by DSL name, such as windowsX64. */
-    fun target(vararg names: String) {
-        targets.set(names.map(NativeTarget::fromDslName).distinct())
-    }
-
     val build = objects.newInstance(
         NativeBuildOptions::class.java,
         objects
@@ -118,15 +111,13 @@ open class NativeBuildOptions @Inject constructor(
         objects.property(String::class.java)
             .convention("")
 
-    /** Targets to build and package, selected by DSL names such as windowsX64. */
-    val targets: ListProperty<NativeTarget> = objects.listProperty(NativeTarget::class.java).convention(emptyList())
+    val crossPlatforms: ListProperty<Platforms> = objects.listProperty(Platforms::class.java).convention(emptyList())
 
-    fun target(vararg names: String) {
-        targets.set(names.map(NativeTarget::fromDslName).distinct())
-    }
-
-    /** Optional CMake toolchain files keyed by target DSL name (for example, windowsX64). */
     val toolchainFiles: MapProperty<String, String> = objects.mapProperty(String::class.java, String::class.java).convention(emptyMap())
+
+    fun crossPlatform(vararg platforms: Platforms) {
+        crossPlatforms.set(platforms.distinct())
+    }
 }
 
 open class NativePackagingOptions @Inject constructor(

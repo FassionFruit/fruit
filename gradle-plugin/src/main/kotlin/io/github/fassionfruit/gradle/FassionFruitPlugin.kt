@@ -26,15 +26,15 @@ class FassionFruitPlugin : Plugin<Project> {
             project.layout.buildDirectory.dir(
                 "generated/sources/fassionfruit/main/java"
             )
-
-        fun hasNativeProject(): Boolean {
-            val source = extension.native.sourceDirectory.get().asFile
-
-            return (source.isDirectory && source.walkTopDown().any { it.isFile }) ||
-                    extension.native.additionalSourceDirectories.files.any { directory ->
-                        directory.isDirectory && directory.walkTopDown().any { it.isFile }
-                    }
-        }
+        
+        val nativeSourceFiles = project.files(
+            project.fileTree(extension.native.sourceDirectory) {
+                exclude("**/.gradle/**", "**/build/**", "**/.git/**")
+            },
+            extension.native.additionalSourceDirectories.asFileTree.matching {
+                exclude("**/.gradle/**", "**/build/**", "**/.git/**")
+            }
+        )
 
         val nativeBuild = project.tasks.register(
             "fassionfruitNativeBuild",
@@ -44,10 +44,7 @@ class FassionFruitPlugin : Plugin<Project> {
             description = "Builds native libraries"
 
             sourceDirectory.set(extension.native.sourceDirectory)
-            sourceFiles.from(
-                extension.native.sourceDirectory,
-                extension.native.additionalSourceDirectories
-            )
+            sourceFiles.from(nativeSourceFiles)
             additionalSourceDirectories.from(extension.native.additionalSourceDirectories)
 
             outputDirectory.set(extension.native.outputDirectory)
@@ -61,11 +58,11 @@ class FassionFruitPlugin : Plugin<Project> {
             clangCommand.set(extension.native.build.clangCommand)
             environment.set(extension.native.build.environment)
             target.set(extension.native.build.target)
-            nativeTargets.set((extension.native.targets.get() + extension.native.build.targets.get()).distinct())
+            nativeTargets.set(extension.native.build.crossPlatforms)
             cmakeToolchainFiles.set(extension.native.build.toolchainFiles)
 
             onlyIf("Native project is not empty") {
-                hasNativeProject()
+                !nativeSourceFiles.isEmpty
             }
         }
 
@@ -80,7 +77,7 @@ class FassionFruitPlugin : Plugin<Project> {
 
             inputDirectory.set(extension.native.outputDirectory)
             targetTriple.set(extension.native.build.target)
-            nativeTargets.set((extension.native.targets.get() + extension.native.build.targets.get()).distinct())
+            nativeTargets.set(extension.native.build.crossPlatforms)
             targetOs.set(extension.native.packaging.os)
             targetArchitecture.set(extension.native.packaging.architecture)
 
@@ -91,7 +88,7 @@ class FassionFruitPlugin : Plugin<Project> {
             )
 
             onlyIf("Native project is not empty") {
-                hasNativeProject()
+                !nativeSourceFiles.isEmpty
             }
         }
 

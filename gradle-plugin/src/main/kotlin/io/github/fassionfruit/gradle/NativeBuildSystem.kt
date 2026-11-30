@@ -4,6 +4,7 @@ enum class NativeBuildSystem {
     AUTO,
     CMAKE,
     CARGO,
+    CROSS,
     MAKE,
     CUSTOM
 }
