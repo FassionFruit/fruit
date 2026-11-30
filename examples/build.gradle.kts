@@ -25,14 +25,24 @@ tasks.test {
     jvmArgs("--enable-native-access=ALL-UNNAMED")
 }
 
+val configuredCmakeToolchains = listOf(
+    "windowsX64", "windowsArm64", "linuxX64", "linuxArm64", "macosX64", "macosArm64"
+).mapNotNull { targetName ->
+    val variableName = "FASSIONFRUIT_CMAKE_TOOLCHAIN_${targetName.replace(Regex("([a-z])([A-Z])"), "$1_$2").uppercase()}"
+    System.getenv(variableName)?.let { targetName to it }
+}.toMap()
+
 fassionfruit {
     native {
+        target("windowsX64", "windowsArm64", "linuxX64", "linuxArm64", "macosX64", "macosArm64")
+
         sourceDirectory.set(layout.projectDirectory.dir("native"))
         additionalSourceDirectories.from(layout.projectDirectory.dir("native-rust"))
 
         build {
             system.set(NativeBuildSystem.AUTO)
             profile.set("Release")
+            toolchainFiles.set(configuredCmakeToolchains)
         }
     }
 }

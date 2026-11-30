@@ -25,6 +25,9 @@ abstract class PackageNativeTask : DefaultTask() {
     abstract val targetTriple: Property<String>
 
     @get:Input
+    abstract val nativeTargets: org.gradle.api.provider.ListProperty<NativeTarget>
+
+    @get:Input
     abstract val targetOs: Property<String>
 
     @get:Input
@@ -47,6 +50,11 @@ abstract class PackageNativeTask : DefaultTask() {
             throw GradleException(
                 "Native build output directory does not exist: $inputRoot"
             )
+        }
+
+        if (nativeTargets.get().isNotEmpty()) {
+            packageSelectedTargets(inputRoot, outputRoot)
+            return
         }
 
         val (os, architecture) = if (targetTriple.get().isBlank() &&
@@ -146,6 +154,24 @@ abstract class PackageNativeTask : DefaultTask() {
         logger.lifecycle(
             "FassionFruit: packaged ${libraries.size} native libraries and ${metadataFiles.size} metadata file(s) for $platform"
         )
+    }
+
+
+    private fun packageSelectedTargets(inputRoot: Path, outputRoot: Path) {
+        val libraries = Files.walk(inputRoot).use { paths -> paths.filter { Files.isRegularFile(it) && isNativeLibrary(it) }.toList() }
+        if (libraries.isEmpty()) throw GradleException("No native libraries found under $inputRoot")
+        if (Files.exists(outputRoot)) outputRoot.toFile().deleteRecursively()
+        val nativeRoot = outputRoot.resolve("native")
+        val metadataRoot = outputRoot.resolve("metadata")
+        Files.createDirectories(nativeRoot); Files.createDirectories(metadataRoot)
+        libraries.forEach { file ->
+            val relative = inputRoot.relativize(file)
+            val destination = if (relative.nameCount > 1 && relative.getName(0).toString() == "native") nativeRoot.resolve(relative.subpath(1, relative.nameCount)) else nativeRoot.resolve("${normalizePlatform(System.getProperty("os.name"), System.getProperty("os.arch")).let { it.first + "-" + it.second }}").resolve(file.fileName)
+            Files.createDirectories(destination.parent)
+            Files.copy(file, destination, StandardCopyOption.REPLACE_EXISTING)
+        }
+        Files.walk(inputRoot).use { paths -> paths.filter { Files.isRegularFile(it) && it.fileName.toString().endsWith(".ffm.json", true) }.forEach { Files.copy(it, metadataRoot.resolve(it.fileName), StandardCopyOption.REPLACE_EXISTING) } }
+        logger.lifecycle("FassionFruit: packaged ${libraries.size} native libraries for ${nativeTargets.get().joinToString { it.dslName }}")
     }
 
     private fun isNativeLibrary(path: Path): Boolean {

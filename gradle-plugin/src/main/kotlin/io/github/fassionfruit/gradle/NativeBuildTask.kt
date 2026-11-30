@@ -60,6 +60,15 @@ abstract class NativeBuildTask @Inject constructor(
     @get:Input
     abstract val target: Property<String>
 
+    @get:Input
+    abstract val nativeTargets: ListProperty<NativeTarget>
+
+    @get:Input
+    abstract val cmakeToolchainFiles: MapProperty<String, String>
+
+    private var activeTarget: String = ""
+    private var activeNativeTarget: NativeTarget? = null
+
     @TaskAction
     fun buildNative() {
         val roots = (listOf(sourceDirectory.get().asFile) + additionalSourceDirectories.files)
@@ -86,19 +95,26 @@ abstract class NativeBuildTask @Inject constructor(
             return
         }
 
+        val selectedTargets = nativeTargets.get().ifEmpty { listOf<NativeTarget?>(null) }
         roots.forEachIndexed { index, source ->
+            selectedTargets.forEach { selectedTarget ->
+            activeNativeTarget = selectedTarget
+            activeTarget = selectedTarget?.rustTargetTriple ?: target.get()
+            val targetOutput = if (selectedTarget == null) output else output.resolve("native/${selectedTarget.os}-${selectedTarget.architecture}").apply { mkdirs() }
             val buildSystem = resolveBuildSystem(source)
-            val buildRoot = build.resolve("${index}-${source.name}")
+            val targetSuffix = selectedTarget?.let { "-${it.os}-${it.architecture}" }.orEmpty()
+            val buildRoot = build.resolve("${index}-${source.name}$targetSuffix")
             logger.lifecycle("FassionFruit: building ${source.absolutePath} with $buildSystem")
             when (buildSystem) {
                 NativeBuildSystem.CMAKE -> {
-                    buildWithCMake(source, buildRoot, output)
+                    buildWithCMake(source, buildRoot, targetOutput)
                     generateClangMetadata(source, buildRoot, output)
                 }
-                NativeBuildSystem.CARGO -> buildWithCargo(source, output, buildRoot)
-                NativeBuildSystem.MAKE -> buildWithMake(source, output)
-                NativeBuildSystem.CUSTOM -> buildWithCustomCommand(source, output)
+                NativeBuildSystem.CARGO -> buildWithCargo(source, targetOutput, buildRoot)
+                NativeBuildSystem.MAKE -> buildWithMake(source, targetOutput)
+                NativeBuildSystem.CUSTOM -> buildWithCustomCommand(source, targetOutput)
                 NativeBuildSystem.AUTO -> error("Unresolved build system")
+            }
             }
         }
     }
@@ -133,8 +149,10 @@ abstract class NativeBuildTask @Inject constructor(
             try {
                 execOperations.exec {
                     workingDir(source)
+                    val targetArgs = activeNativeTarget?.let { listOf("--target=${it.rustTargetTriple}") }.orEmpty()
                     commandLine(
-                        listOf(clangCommand.get(), "-Xclang", "-ast-dump=json", "-fsyntax-only", "-I${source.absolutePath}", "-I${build.absolutePath}") +
+                        listOf(clangCommand.get()) + targetArgs +
+                            listOf("-Xclang", "-ast-dump=json", "-fsyntax-only", "-I${source.absolutePath}", "-I${build.absolutePath}") +
                             clangArguments.get() + sourceFile.absolutePath
                     )
                     standardOutput = stdout
@@ -265,7 +283,7 @@ abstract class NativeBuildTask @Inject constructor(
                             mapOf(
                                 "version" to 1,
                                 "abi" to "C",
-                                "target" to target.get().ifBlank { System.getProperty("os.arch") + "-" + System.getProperty("os.name") },
+                                "target" to (activeNativeTarget?.rustTargetTriple ?: activeTarget.takeIf { it.contains('-') } ?: System.getProperty("os.arch") + "-" + System.getProperty("os.name")),
                                 "pointerWidth" to targetPointerWidth(),
                                 "library" to library,
                                 "functions" to mergedFunctions,
@@ -311,8 +329,8 @@ abstract class NativeBuildTask @Inject constructor(
         type["desugaredQualType"] as? String ?: type["qualType"] as? String
 
     private fun targetPointerWidth(): Int {
-        if (target.get().isBlank()) return System.getProperty("sun.arch.data.model").toIntOrNull() ?: 0
-        return when (target.get().substringBefore('-').lowercase()) {
+        if (activeTarget.isBlank()) return System.getProperty("sun.arch.data.model").toIntOrNull() ?: 0
+        return when (activeTarget.substringBefore('-').lowercase()) {
             "i386", "i486", "i586", "i686", "x86", "arm", "armv7" -> 32
             "x86_64", "amd64", "aarch64", "arm64", "riscv64" -> 64
             else -> System.getProperty("sun.arch.data.model").toIntOrNull() ?: 0
@@ -403,6 +421,14 @@ abstract class NativeBuildTask @Inject constructor(
         val outputPath = output.absolutePath
         val config = profile.get().uppercase()
 
+        val selectedTarget = activeNativeTarget
+        val targetArguments = if (selectedTarget == null) emptyList() else buildList {
+            add("-DCMAKE_SYSTEM_NAME=${selectedTarget.cmakeSystemName}")
+            add("-DCMAKE_SYSTEM_PROCESSOR=${selectedTarget.cmakeProcessor}")
+            add("-DCMAKE_C_COMPILER=${clangCommand.get()}")
+            add("-DCMAKE_C_COMPILER_TARGET=${selectedTarget.rustTargetTriple}")
+            cmakeToolchainFiles.get()[selectedTarget.dslName]?.let { add("-DCMAKE_TOOLCHAIN_FILE=$it") }
+        }
         execute(
             source,
             listOf(
@@ -415,8 +441,9 @@ abstract class NativeBuildTask @Inject constructor(
                 "-DCMAKE_ARCHIVE_OUTPUT_DIRECTORY=$outputPath",
                 "-DCMAKE_RUNTIME_OUTPUT_DIRECTORY_$config=$outputPath",
                 "-DCMAKE_LIBRARY_OUTPUT_DIRECTORY_$config=$outputPath",
-                "-DCMAKE_ARCHIVE_OUTPUT_DIRECTORY_$config=$outputPath"
-            )
+                "-DCMAKE_ARCHIVE_OUTPUT_DIRECTORY_$config=$outputPath",
+            ) + targetArguments + (selectedTarget?.let { listOf("-DFASSIONFRUIT_TARGET_TRIPLE=${it.rustTargetTriple}") } ?: emptyList()),
+            buildEnvironment(output) + (selectedTarget?.let { mapOf("FASSIONFRUIT_TARGET_TRIPLE" to it.rustTargetTriple) } ?: emptyMap())
         )
 
         val args = mutableListOf(
@@ -467,8 +494,8 @@ abstract class NativeBuildTask @Inject constructor(
             else -> args.addAll(listOf("--profile", selectedProfile))
         }
 
-        if (target.get().isNotBlank()) {
-            args.addAll(listOf("--target", target.get()))
+        if (activeTarget.isNotBlank()) {
+            args.addAll(listOf("--target", activeTarget))
         }
 
         args.addAll(arguments.get())
@@ -479,7 +506,7 @@ abstract class NativeBuildTask @Inject constructor(
         execute(source, args, env)
 
         val profileDirectory = cargoTargetDirectory
-            .resolve(target.get().takeIf { it.isNotBlank() } ?: "")
+            .resolve(activeTarget.takeIf { it.isNotBlank() } ?: "")
             .resolve(selectedProfile)
         val libraries = profileDirectory.listFiles()
             .orEmpty()
@@ -502,6 +529,8 @@ abstract class NativeBuildTask @Inject constructor(
         output: File
     ) {
         val args = mutableListOf("make")
+        val makeEnvironment = buildEnvironment(output).toMutableMap()
+        activeNativeTarget?.let { makeEnvironment["FASSIONFRUIT_TARGET_TRIPLE"] = it.rustTargetTriple }
 
         if (target.get().isNotBlank()) {
             args.add(target.get())
@@ -509,7 +538,7 @@ abstract class NativeBuildTask @Inject constructor(
 
         args.addAll(arguments.get())
 
-        execute(source, args, buildEnvironment(output))
+        execute(source, args, makeEnvironment)
     }
 
     private fun buildWithCustomCommand(
@@ -525,7 +554,7 @@ abstract class NativeBuildTask @Inject constructor(
         execute(
             source,
             listOf(executable) + arguments.get(),
-            buildEnvironment(output)
+            buildEnvironment(output) + (activeNativeTarget?.let { mapOf("FASSIONFRUIT_TARGET_TRIPLE" to it.rustTargetTriple) } ?: emptyMap())
         )
     }
 
