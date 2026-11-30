@@ -96,42 +96,32 @@ abstract class NativeBuildTask @Inject constructor(
             return
         }
 
-        additionalSourceDirectories.from(
-            project.fileTree(sourceDirectory) {
-                exclude(
-                    "**/.gradle/**",
-                    "**/build/**",
-                    "**/.git/**"
-                )
-            }
-        )
-
         roots.forEachIndexed { index, source ->
             val selectedTargets = nativeTargets.get().ifEmpty { listOf<Platforms?>(null) }
             selectedTargets.forEach { selectedTarget ->
-            activeNativeTarget = selectedTarget
-            activeTarget = selectedTarget?.rustTargetTriple ?: target.get()
-            val targetOutput = if (selectedTarget == null) output else output.resolve("native/${selectedTarget.os}-${selectedTarget.architecture}").apply { mkdirs() }
-            val buildSystem = resolveBuildSystem(source)
-            val buildRoot = build.resolve("${index}-${source.name}${selectedTarget?.let { "-${it.os}-${it.architecture}" }.orEmpty()}")
-            prepareBuildRoot(buildRoot, buildSystem, selectedTarget)
-            if (buildSystem == NativeBuildSystem.CMAKE && selectedTarget != null) {
-                requireCmakeToolchain(selectedTarget)
-            }
-            logger.lifecycle("FassionFruit: building ${source.absolutePath} with $buildSystem")
-            when (buildSystem) {
-                NativeBuildSystem.CMAKE -> {
-                    buildWithCMake(source, buildRoot, targetOutput)
-                    generateClangMetadata(source, buildRoot, targetOutput)
+                activeNativeTarget = selectedTarget
+                activeTarget = selectedTarget?.rustTargetTriple ?: target.get()
+                val targetOutput = if (selectedTarget == null) output else output.resolve("native/${selectedTarget.os}-${selectedTarget.architecture}").apply { mkdirs() }
+                val buildSystem = resolveBuildSystem(source)
+                val buildRoot = build.resolve("${index}-${source.name}${selectedTarget?.let { "-${it.os}-${it.architecture}" }.orEmpty()}")
+                prepareBuildRoot(buildRoot, buildSystem, selectedTarget)
+                if (buildSystem == NativeBuildSystem.CMAKE && selectedTarget != null) {
+                    requireCmakeToolchain(selectedTarget)
                 }
-                NativeBuildSystem.CARGO, NativeBuildSystem.CROSS -> {
-                    buildWithCargo(source, targetOutput, buildRoot)
-                    generateRustMetadata(source, targetOutput)
+                logger.lifecycle("FassionFruit: building ${source.absolutePath} with $buildSystem")
+                when (buildSystem) {
+                    NativeBuildSystem.CMAKE -> {
+                        buildWithCMake(source, buildRoot, targetOutput)
+                        generateClangMetadata(source, buildRoot, targetOutput)
+                    }
+                    NativeBuildSystem.CARGO, NativeBuildSystem.CROSS -> {
+                        buildWithCargo(source, targetOutput, buildRoot)
+                        generateRustMetadata(source, targetOutput)
+                    }
+                    NativeBuildSystem.MAKE -> buildWithMake(source, targetOutput)
+                    NativeBuildSystem.CUSTOM -> buildWithCustomCommand(source, targetOutput)
+                    NativeBuildSystem.AUTO -> error("Unresolved build system")
                 }
-                NativeBuildSystem.MAKE -> buildWithMake(source, targetOutput)
-                NativeBuildSystem.CUSTOM -> buildWithCustomCommand(source, targetOutput)
-                NativeBuildSystem.AUTO -> error("Unresolved build system")
-            }
             }
         }
     }
