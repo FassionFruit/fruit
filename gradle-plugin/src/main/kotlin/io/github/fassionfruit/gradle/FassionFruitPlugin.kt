@@ -160,7 +160,10 @@ class FassionFruitPlugin : Plugin<Project> {
         }
 
         val rootProject = project.rootProject
-        rootProject.plugins.apply(IdeaExtPlugin::class.java)
+//        rootProject.plugins.apply(IdeaExtPlugin::class.java)
+        if (!rootProject.pluginManager.hasPlugin("org.jetbrains.gradle.plugin.idea-ext")) {
+            rootProject.pluginManager.apply("org.jetbrains.gradle.plugin.idea-ext")
+        }
         val ideaModel = rootProject.extensions.getByType(IdeaModel::class.java)
         val projectSettings = (ideaModel.project as ExtensionAware)
             .extensions.getByName("settings") as ProjectSettings
