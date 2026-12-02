@@ -15,7 +15,10 @@ dependencies {
 }
 
 tasks.test {
-    jvmArgs("--enable-native-access=ALL-UNNAMED")
+    jvmArgs(
+        "--enable-preview",
+        "--enable-native-access=ALL-UNNAMED"
+    )
 
     testLogging {
         showStandardStreams = true
@@ -24,7 +27,6 @@ tasks.test {
 
     dependsOn(buildNativeTestLibraries)
 }
-
 val nativeTestSources = fileTree("../native") {
     include("*.c")
 }
@@ -63,8 +65,17 @@ val sonatypeUsername = publishProps["nexusUsername"] as? String ?: ""
 val sonatypePassword = publishProps["nexusPassword"] as? String ?: ""
 
 java {
+    toolchain {
+        languageVersion.set(JavaLanguageVersion.of(21))
+    }
+
     withSourcesJar()
     withJavadocJar()
+}
+
+tasks.withType<JavaCompile>().configureEach {
+    options.release.set(21)
+    options.compilerArgs.add("--enable-preview")
 }
 
 object Meta {

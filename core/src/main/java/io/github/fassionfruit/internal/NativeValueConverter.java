@@ -78,7 +78,7 @@ public final class NativeValueConverter {
         }
 
         if (type == String.class) {
-            return arena.allocateFrom((String) value);
+            return arena.allocateUtf8String((String) value);
         }
 
         if (type == MemorySegment.class) {
@@ -162,7 +162,7 @@ public final class NativeValueConverter {
 
             if (segment.address() == 0) return null;
 
-            return segment.reinterpret(MAX_STRING_BYTES).getString(0);
+            return segment.reinterpret(MAX_STRING_BYTES).getUtf8String(0);
         }
 
         if (type == MemorySegment.class) return value;

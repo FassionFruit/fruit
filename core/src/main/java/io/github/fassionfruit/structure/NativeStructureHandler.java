@@ -155,7 +155,7 @@ public final class NativeStructureHandler implements InvocationHandler {
         if (fieldType == String.class) {
             MemorySegment pointer = value == null
                     ? MemorySegment.NULL
-                    : stringArena.allocateFrom((String) value);
+                    : stringArena.allocateUtf8String((String) value);
 
             segment.set(ValueLayout.ADDRESS, offset, pointer);
             return;
@@ -255,7 +255,7 @@ public final class NativeStructureHandler implements InvocationHandler {
                 return null;
             }
 
-            return pointer.reinterpret(MAX_STRING_BYTES).getString(0);
+            return pointer.reinterpret(MAX_STRING_BYTES).getUtf8String(0);
         }
 
         if (fieldType == MemorySegment.class) {

@@ -225,7 +225,7 @@ public final class NativeLoader {
             if (captureErrno) {
                 options = new Linker.Option[]{Linker.Option.captureCallState("errno")};
             } else if (critical) {
-                options = new Linker.Option[]{Linker.Option.critical(false)};
+                options = new Linker.Option[]{Linker.Option.isTrivial()};
             } else {
                 options = new Linker.Option[0];
             }
