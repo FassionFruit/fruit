@@ -160,15 +160,20 @@ class FassionFruitPlugin : Plugin<Project> {
         }
 
         val rootProject = project.rootProject
-        if (!rootProject.plugins.hasPlugin(IdeaExtPlugin::class.java)) {
-            rootProject.pluginManager.apply(IdeaExtPlugin::class.java)
-        }
-        val ideaModel = rootProject.extensions.getByType(IdeaModel::class.java)
-        val projectSettings = (ideaModel.project as ExtensionAware)
-            .extensions.getByName("settings") as ProjectSettings
-        val taskTriggers = (projectSettings as ExtensionAware)
-            .extensions.getByName("taskTriggers") as TaskTriggersConfig
 
-        taskTriggers.afterSync(generateBindings.get())
+        rootProject.plugins.withType(IdeaExtPlugin::class.java) {
+            val ideaModel = rootProject.extensions.findByType(IdeaModel::class.java)
+                ?: return@withType
+
+            val projectSettings = (ideaModel.project as ExtensionAware)
+                .extensions.findByName("settings") as? ProjectSettings
+                ?: return@withType
+
+            val taskTriggers = (projectSettings as ExtensionAware)
+                .extensions.findByName("taskTriggers") as? TaskTriggersConfig
+                ?: return@withType
+
+            taskTriggers.afterSync(generateBindings.get())
+        }
     }
 }
