@@ -1,4 +1,7 @@
+import java.util.Properties
+
 plugins {
+    id("buildsrc.convention.java-jvm")
     kotlin("jvm") version "2.4.21"
     `java-library`
     id("eu.kakde.gradle.sonatype-maven-central-publisher") version "1.0.6"
@@ -19,6 +22,21 @@ kotlin {
     jvmToolchain(25)
 }
 
+val publishProps = Properties()
+val publishPropsFile = rootProject.file("publish.properties")
+
+if (publishPropsFile.exists()) {
+    publishPropsFile.inputStream().use(publishProps::load)
+}
+
+ext["signing.keyId"] = publishProps["signing.keyId"] ?: ""
+ext["signing.password"] = publishProps["signing.password"] ?: ""
+ext["signing.secretKeyRingFile"] = publishProps["signing.secretKeyRingFile"] ?: ""
+
+val sonatypeUsername = publishProps["nexusUsername"] as? String ?: ""
+
+val sonatypePassword = publishProps["nexusPassword"] as? String ?: ""
+
 java {
     withSourcesJar()
     withJavadocJar()
@@ -28,27 +46,43 @@ tasks.test {
     useJUnitPlatform()
 }
 
+object Meta {
+    const val ARTIFACT_ID = "kotlin-dsl"
+
+    const val DESC = "kotlin DSL for FassionFruit"
+    const val LICENSE = "Apache License, Version 2.0"
+    const val LICENSE_URL = "https://www.apache.org/licenses/LICENSE-2.0.txt"
+
+    const val GITHUB_REPO = "FassionFruit/fruit"
+}
+
 sonatypeCentralPublishExtension {
     groupId.set(rootProject.group.toString())
-    artifactId.set("kotlin-dsl")
+    artifactId.set(Meta.ARTIFACT_ID)
     version.set(rootProject.version.toString())
 
     componentType.set("java")
     publishingType.set("USER_MANAGED")
+
     shaAlgorithms.set(listOf("SHA-256", "SHA-512"))
 
-    username.set(System.getenv("SONATYPE_USERNAME") ?: "")
-    password.set(System.getenv("SONATYPE_PASSWORD") ?: "")
+    username.set(
+        System.getenv("SONATYPE_USERNAME") ?: sonatypeUsername
+    )
+
+    password.set(
+        System.getenv("SONATYPE_PASSWORD") ?: sonatypePassword
+    )
 
     pom {
         name.set("FassionFruit Kotlin DSL")
-        description.set("Kotlin DSL for FassionFruit native bindings")
-        url.set("https://github.com/FassionFruit/fruit")
+        description.set(Meta.DESC)
+        url.set("https://github.com/${Meta.GITHUB_REPO}")
 
         licenses {
             license {
-                name.set("Apache License, Version 2.0")
-                url.set("https://www.apache.org/licenses/LICENSE-2.0.txt")
+                name.set(Meta.LICENSE)
+                url.set(Meta.LICENSE_URL)
             }
         }
 
@@ -61,14 +95,20 @@ sonatypeCentralPublishExtension {
         }
 
         scm {
-            url.set("https://github.com/FassionFruit/fruit")
-            connection.set("scm:git:https://github.com/FassionFruit/fruit.git")
-            developerConnection.set("scm:git:ssh://github.com/FassionFruit/fruit.git")
+            url.set("https://github.com/${Meta.GITHUB_REPO}")
+            connection.set(
+                "scm:git:https://github.com/${Meta.GITHUB_REPO}.git"
+            )
+            developerConnection.set(
+                "scm:git:ssh://github.com/${Meta.GITHUB_REPO}.git"
+            )
         }
 
         issueManagement {
             system.set("GitHub")
-            url.set("https://github.com/FassionFruit/fruit/issues")
+            url.set(
+                "https://github.com/${Meta.GITHUB_REPO}/issues"
+            )
         }
     }
 }
