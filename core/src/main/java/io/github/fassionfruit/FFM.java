@@ -130,15 +130,15 @@ public final class FFM {
      * @param pointer the native pointer whose ownership is transferred
      * @param deallocator the action that releases the pointer
      * @return an owner that invokes the deallocator at most once
-     * @throws NullPointerException if {@code deallocator} is null
-     * @throws IllegalArgumentException if {@code pointer} is null or points to address zero
+     * @throws NullPointerException if {@code pointer} or {@code deallocator} is null
+     * @throws IllegalArgumentException if {@code pointer} points to address zero
      */
     public static NativeOwnedPointer own(MemorySegment pointer, java.util.function.Consumer<MemorySegment> deallocator) {
         return new NativeOwnedPointer(pointer, deallocator);
     }
 
     /**
-     * Returns the {@code errno} value captured by the most recent {@link NativeErrno}-annotated call on the current thread.
+     * Returns the {@code errno} value captured by the most recent {@link io.github.fassionfruit.annotation.NativeErrno}-annotated call on the current thread.
      * @return the captured errno value, or {@code 0} if no value has been captured on this thread
      */
     public static int lastErrno() {
