@@ -1,11 +1,23 @@
-
 # FassionFruit
 
-[![CI](https://github.com/FassionFruit/fruit/actions/workflows/ci.yml/badge.svg)](https://github.com/FassionFruit/fruit/actions/workflows/ci.yml)
-![Maven Central Version](https://img.shields.io/maven-central/v/io.github.fassionfruit/core)
-![Gradle Plugin Portal Version](https://img.shields.io/gradle-plugin-portal/v/io.github.fassionfruit)
-[![Kotlin](https://img.shields.io/badge/kotlin-2.4.21-blue.svg?logo=kotlin)](http://kotlinlang.org)
-![GitHub License](https://img.shields.io/github/license/FassionFruit/Fruit)
+<p align="center">
+<img src="images/fruit.png" alt="logo" width="280">
+</p>
+<p align="center">
+  <a href="https://github.com/FassionFruit/fruit/actions/workflows/ci.yml">
+    <img src="https://github.com/FassionFruit/fruit/actions/workflows/ci.yml/badge.svg" alt="CI">
+  </a>
+  <img src="https://img.shields.io/maven-central/v/io.github.fassionfruit/core" alt="Maven Central Version">
+  <img src="https://img.shields.io/gradle-plugin-portal/v/io.github.fassionfruit" alt="Gradle Plugin Portal Version">
+  <a href="http://kotlinlang.org">
+    <img src="https://img.shields.io/badge/kotlin-2.4.21-blue.svg?logo=kotlin" alt="Kotlin">
+  </a>
+<br>
+  <img src="https://img.shields.io/github/license/FassionFruit/Fruit" alt="GitHub License">
+  <a href="https://deepwiki.com/FassionFruit/fruit">
+    <img src="https://deepwiki.com/badge.svg" alt="Ask DeepWiki">
+  </a>
+</p>
 
 **A lightweight, annotation-driven binding library for Java's FFM.**
 
