@@ -25,7 +25,7 @@ plugins {
     id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
 }
 
-include(":core", ":api", ":kotlin-dsl") /* ":gradle-plugin"*/
+include(":core", ":kotlin-dsl") /* ":gradle-plugin"*/
 
 rootProject.name = "fruit"
 
