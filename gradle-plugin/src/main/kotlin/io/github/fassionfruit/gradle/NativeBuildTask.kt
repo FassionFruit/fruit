@@ -503,6 +503,8 @@ abstract class NativeBuildTask @Inject constructor(
             "unsigned", "unsigned int" -> "u32"
             "long long", "long long int", "signed long long", "signed long long int" -> "i64"
             "unsigned long long", "unsigned long long int" -> "u64"
+            "size_t", "uintptr_t" -> "u64"
+            "ssize_t", "intptr_t" -> "i64"
             "float" -> "f32"
             "double" -> "f64"
             else -> if (type.matches(Regex("[A-Za-z_][A-Za-z0-9_]*"))) "struct:$type" else null

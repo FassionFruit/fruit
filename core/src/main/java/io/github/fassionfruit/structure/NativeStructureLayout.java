@@ -67,7 +67,9 @@ public final class NativeStructureLayout {
             int length = annotation.length();
 
             if (method.isAnnotationPresent(NativePointer.class)
-                    && fieldType != MemorySegment.class) {
+                    && fieldType != MemorySegment.class
+                    && fieldType != NativePointerValue.class
+                    && fieldType != NativeOwnedPointer.class) {
                 throw new IllegalArgumentException(
                         "@NativePointer requires MemorySegment: " + name
                 );

@@ -74,7 +74,9 @@ public final class NativeTypeMapper {
             return ValueLayout.ADDRESS;
         }
 
-        if (type == String.class || type == java.lang.foreign.MemorySegment.class) {
+        if (type == String.class || type == java.lang.foreign.MemorySegment.class
+                || type == io.github.fassionfruit.structure.NativePointerValue.class
+                || type == io.github.fassionfruit.structure.NativeOwnedPointer.class) {
             return ValueLayout.ADDRESS;
         }
 

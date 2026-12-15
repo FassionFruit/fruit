@@ -7,6 +7,8 @@ import io.github.fassionfruit.annotation.structure.NativeStructure;
 import io.github.fassionfruit.annotation.structure.NativeUnion;
 import io.github.fassionfruit.structure.NativeStructureHandler;
 import io.github.fassionfruit.structure.NativeStructureLayout;
+import io.github.fassionfruit.structure.NativePointerValue;
+import io.github.fassionfruit.structure.NativeOwnedPointer;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.FunctionDescriptor;
@@ -38,6 +40,8 @@ public final class NativeValueConverter {
         if (value == null) {
             if (type == String.class
                     || type == MemorySegment.class
+                    || type == NativePointerValue.class
+                    || type == NativeOwnedPointer.class
                     || type.isAnnotationPresent(NativeStructure.class)
                     || type.isAnnotationPresent(NativeUnion.class)
                     || type.isAnnotationPresent(NativeCallback.class)) {
@@ -83,6 +87,14 @@ public final class NativeValueConverter {
 
         if (type == MemorySegment.class) {
             return value;
+        }
+
+        if (type == NativePointerValue.class) {
+            return ((NativePointerValue<?>) value).segment();
+        }
+
+        if (type == NativeOwnedPointer.class) {
+            return ((NativeOwnedPointer) value).segment();
         }
 
         if (type == char.class || type == Character.class) {
@@ -166,6 +178,12 @@ public final class NativeValueConverter {
         }
 
         if (type == MemorySegment.class) return value;
+
+        if (type == NativePointerValue.class) return NativePointerValue.of((MemorySegment) value);
+
+        if (type == NativeOwnedPointer.class) {
+            throw new IllegalArgumentException("NativeOwnedPointer return values require an explicit deallocator; declare MemorySegment or NativePointerValue and wrap the result with FFM.own");
+        }
 
         if (type == char.class || type == Character.class) {
             return (char) (short) value;

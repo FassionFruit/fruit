@@ -174,7 +174,7 @@ internal class JavaBindingGenerator(private val logger: Logger) {
             "i8", "u8", "int8", "uint8", "byte" -> "byte"
             "i16", "u16", "int16", "uint16", "short" -> "short"
             "i32", "u32", "int32", "uint32", "int" -> "int"
-            "i64", "u64", "int64", "uint64", "long" -> "long"
+            "i64", "u64", "int64", "uint64", "long", "usize", "isize" -> "long"
             "f32", "float" -> "float"
             "f64", "double" -> "double"
             "string", "cstring", "const char*" -> "String"

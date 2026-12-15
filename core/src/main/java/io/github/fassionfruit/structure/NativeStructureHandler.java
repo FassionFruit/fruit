@@ -161,16 +161,24 @@ public final class NativeStructureHandler implements InvocationHandler {
             return;
         }
 
-        if (fieldType == MemorySegment.class) {
+        if (fieldType == MemorySegment.class || fieldType == NativePointerValue.class
+                || fieldType == NativeOwnedPointer.class) {
             if (value == null && !field.nullable()) {
                 throw new IllegalArgumentException(
                         "Pointer field cannot be null: " + field.name()
                 );
             }
 
-            MemorySegment pointer = value == null
-                    ? MemorySegment.NULL
-                    : (MemorySegment) value;
+            MemorySegment pointer;
+            if (value == null) {
+                pointer = MemorySegment.NULL;
+            } else if (value instanceof NativePointerValue<?> pointerValue) {
+                pointer = pointerValue.segment();
+            } else if (value instanceof NativeOwnedPointer ownedPointer) {
+                pointer = ownedPointer.segment();
+            } else {
+                pointer = (MemorySegment) value;
+            }
 
             segment.set(ValueLayout.ADDRESS, offset, pointer);
             return;
@@ -260,6 +268,14 @@ public final class NativeStructureHandler implements InvocationHandler {
 
         if (fieldType == MemorySegment.class) {
             return segment.get(ValueLayout.ADDRESS, offset);
+        }
+
+        if (fieldType == NativePointerValue.class) {
+            return NativePointerValue.of(segment.get(ValueLayout.ADDRESS, offset));
+        }
+
+        if (fieldType == NativeOwnedPointer.class) {
+            throw new IllegalArgumentException("NativeOwnedPointer fields require an explicit deallocator");
         }
 
         if (fieldType == NativeArray.class) {

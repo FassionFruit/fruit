@@ -170,11 +170,11 @@ fassionfruit {
 
 ### Metadata generation
 
-- Rust projects use a Cargo `build.rs` generator. It reads `#[no_mangle] pub extern "C"` functions with `syn` and writes language-independent `*.ffm.json` metadata into `FASSIONFRUIT_METADATA_DIR`.
+- Rust projects are built directly by the Gradle plugin with Cargo. The plugin extracts exported `extern "C"` declarations and `#[repr(C)]` structures from Rust source and writes language-independent `*.ffm.json` metadata. No crate `build.rs` or custom metadata generator is required.
 - C and C++ projects use Clang's JSON AST (`clang -Xclang -ast-dump=json`). The plugin associates source files listed in CMake `add_library(...)` declarations with their library targets. C++ functions must have C linkage (`extern "C"`) so the exported symbol is unambiguous.
 - The metadata records the library, C ABI/calling convention, target and pointer width, exported symbol, Java-facing method name, return type, parameter names/types, and source-derived structure/union fields and fixed array lengths. Function signatures are read from source ASTs, never guessed from binary symbols.
 
-Auto-generated methods currently support `void`, 8/16/32/64-bit integers, `float`, `double`, C strings, raw pointers, C-compatible structures/unions, and one-dimensional fixed-size structure arrays. Structure and union interfaces are generated from source metadata and can be allocated with `FFM.allocateStructure(...)`. Platform-dependent C `long`, callbacks, bitfields, custom alignment, and by-value aggregate function parameters are rejected rather than assigned an incorrect ABI. Use `FFM.load(...)` with `@NativeSymbol` and the existing structure annotations for unsupported signatures.
+Auto-generated methods currently support `void`, 8/16/32/64-bit integers, pointer-sized Rust integers on the supported 64-bit targets, `float`, `double`, C strings, raw pointers, C-compatible structures/unions, and one-dimensional fixed-size structure arrays. Structure and union interfaces are generated from source metadata and can be allocated with `FFM.allocateStructure(...)`. Platform-dependent C `long`, callbacks, bitfields, custom alignment, and by-value aggregate function parameters are rejected rather than assigned an incorrect ABI. Use `FFM.load(...)` with `@NativeSymbol` and the existing structure annotations for unsupported signatures.
 
 Binding declarations in `src/main/fruit/*.native` support both `NativeLibrary(name = "ClassName", path = "native_library", package = "example.package")` and the shorthand `ClassName(path = "native_library", package = "example.package")`. One file may contain multiple declarations. The parser and Java generator are independent components. Kotlin source can call the generated Java static API. Clang must be available on `PATH` for C/C++ metadata extraction. Configure a custom executable or extra include/define arguments when needed:
 
@@ -189,7 +189,7 @@ fassionfruit {
 }
 ```
 
-Rust metadata generation requires Cargo and the Rust dependencies declared by the crate's build script.
+Rust metadata generation requires Cargo only. The Gradle plugin performs metadata extraction, so a crate does not need a `build.rs` for FassionFruit.
 
 The generation task is `fassionfruitGenerateBindings`; it runs as part of Java compilation. Native binaries are packaged under `META-INF/fassionfruit/native/<os>-<architecture>/` and extracted by the FassionFruit runtime when loaded from a JAR. Source-derived metadata is packaged under `META-INF/fassionfruit/metadata/`.
 

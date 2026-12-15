@@ -9,6 +9,7 @@ import io.github.fassionfruit.internal.NativeLoader;
 import io.github.fassionfruit.internal.NativeValueConverter;
 import io.github.fassionfruit.jvm.JvmStructureHandler;
 import io.github.fassionfruit.structure.NativeStructureHandler;
+import io.github.fassionfruit.structure.NativeOwnedPointer;
 import io.github.fassionfruit.structure.NativeStructureLayout;
 
 import java.lang.foreign.Arena;
@@ -76,6 +77,29 @@ public final class FFM {
                 implementation,
                 arena
         );
+    }
+
+    /** Creates a persistent callback backed by a shared arena. */
+    public static <T> NativeCallbackHandle<T> callback(Class<T> type, T implementation) {
+        if (!type.isInterface()) throw new IllegalArgumentException(type.getName() + " must be an interface");
+        if (!type.isAnnotationPresent(NativeCallback.class)) throw new IllegalArgumentException(type.getName() + " is missing @NativeCallback");
+        if (!type.isInstance(implementation)) throw new IllegalArgumentException("Implementation must implement " + type.getName());
+        return new NativeCallbackHandle<>(type, implementation);
+    }
+
+    /** Allocates native memory owned by a closeable shared arena. */
+    public static NativeAllocation allocate(long byteSize) {
+        return allocate(byteSize, 1);
+    }
+
+    /** Allocates aligned native memory owned by a closeable shared arena. */
+    public static NativeAllocation allocate(long byteSize, long byteAlignment) {
+        return new NativeAllocation(byteSize, byteAlignment);
+    }
+
+    /** Takes ownership of a native pointer and releases it with the supplied deallocator. */
+    public static NativeOwnedPointer own(MemorySegment pointer, java.util.function.Consumer<MemorySegment> deallocator) {
+        return new NativeOwnedPointer(pointer, deallocator);
     }
 
     /** Returns the errno captured by the most recent native call on this thread. */
