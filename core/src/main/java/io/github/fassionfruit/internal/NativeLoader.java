@@ -9,6 +9,7 @@ import io.github.fassionfruit.annotation.structure.NativeField;
 import java.lang.foreign.*;
 import java.lang.foreign.MemoryLayout.PathElement;
 import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.lang.invoke.VarHandle;
 import java.lang.reflect.InvocationHandler;
@@ -116,9 +117,13 @@ public final class NativeLoader {
             }
 
             if (method.isDefault()) {
-                return InvocationHandler.invokeDefault(
-                        proxy,
+                return MethodHandles.privateLookupIn(
+                        method.getDeclaringClass(),
+                        MethodHandles.lookup()
+                ).unreflectSpecial(
                         method,
+                        method.getDeclaringClass()
+                ).bindTo(proxy).invokeWithArguments(
                         args == null ? EMPTY_ARGUMENTS : args
                 );
             }
