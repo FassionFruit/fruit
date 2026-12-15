@@ -1,0 +1,1 @@
+./../gradlew :gradle-plugin:publishPlugins
