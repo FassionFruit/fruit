@@ -4,7 +4,7 @@ plugins {
     id("buildsrc.convention.java-jvm")
     kotlin("jvm") version "2.4.21"
     `java-library`
-    id("eu.kakde.gradle.sonatype-maven-central-publisher") version "1.0.6"
+    id("eu.kakde.gradle.sonatype-maven-central-publisher") version "1.1.0"
 }
 
 group = rootProject.group
