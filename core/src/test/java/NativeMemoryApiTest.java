@@ -9,6 +9,10 @@ import io.github.fassionfruit.structure.NativeStructureHandler;
 import org.junit.jupiter.api.Test;
 
 import java.lang.foreign.Arena;
+import java.lang.foreign.FunctionDescriptor;
+import java.lang.foreign.Linker;
+import java.lang.foreign.ValueLayout;
+import io.github.fassionfruit.annotation.NativeCallback;
 import java.lang.foreign.MemorySegment;
 import java.math.BigInteger;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -16,6 +20,11 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 
 class NativeMemoryApiTest {
+    @NativeCallback
+    interface IntCallback {
+        int invoke(int value);
+    }
+
     @NativeStructure
     interface Point {
         @NativeField(value = "x", order = 0)
@@ -43,6 +52,26 @@ class NativeMemoryApiTest {
         assertThrows(IllegalArgumentException.class, () -> NativeUnsigned.fromU16(65536));
         assertThrows(IllegalArgumentException.class, () -> NativeUnsigned.fromU32(0x1_0000_0000L));
         assertThrows(IllegalArgumentException.class, () -> NativeUnsigned.fromU64(BigInteger.ONE.shiftLeft(64)));
+    }
+
+    @Test
+    void persistentCallbackCapturesExceptionsWithoutThrowingAcrossTheAbi() throws Throwable {
+        try (var callback = FFM.callback(IntCallback.class, value -> {
+            throw new IllegalStateException("callback failure");
+        })) {
+            var invoker = Linker.nativeLinker().downcallHandle(
+                    callback.segment(),
+                    FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT)
+            );
+            int result = (int) invoker.invokeExact(7);
+            assertEquals(0, result);
+            assertTrue(callback.failure().isPresent());
+            IllegalStateException exception = assertThrows(
+                    IllegalStateException.class,
+                    callback::throwIfFailed
+            );
+            assertEquals("callback failure", exception.getCause().getMessage());
+        }
     }
 
     @Test
