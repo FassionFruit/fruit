@@ -420,7 +420,11 @@ abstract class NativeBuildTask @Inject constructor(
             "i64", "u64" -> "i64"
             "f32" -> "f32"
             "f64" -> "f64"
-            "*constc_char" -> "string"
+            "usize" -> "u64"
+            "isize" -> "i64"
+            "c_char", "std::ffi::c_char", "core::ffi::c_char" -> "i8"
+            "c_void", "std::ffi::c_void", "core::ffi::c_void" -> "opaque"
+            "*constc_char", "*conststd::ffi::c_char", "*constcore::ffi::c_char" -> "string"
             else -> when {
                 type.startsWith("*const") -> "pointer<${mapRustType(type.removePrefix("*const"), structures) ?: "opaque"}>"
                 type.startsWith("*mut") -> "pointer<${mapRustType(type.removePrefix("*mut"), structures) ?: "opaque"}>"
