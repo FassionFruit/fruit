@@ -162,6 +162,7 @@ public final class NativeStructureHandler implements InvocationHandler {
      * @return the decoded field value for a getter, or {@code null} for a setter
      * @throws UnsupportedOperationException if the method is not a supported native field accessor
      */
+    @Override
     public Object invoke(Object proxy, Method method, Object[] args) {
         if (method.getDeclaringClass() == Object.class) {
             return switch (method.getName()) {

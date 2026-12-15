@@ -142,6 +142,7 @@ public final class NativeCallbackHandle<T> implements AutoCloseable {
     /**
      * Closes the callback arena and invalidates the native callback pointer. Repeated calls have no effect.
      */
+    @Override
     public void close() {
         if (closed.compareAndSet(false, true)) arena.close();
     }

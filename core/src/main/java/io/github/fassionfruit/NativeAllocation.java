@@ -76,6 +76,7 @@ public final class NativeAllocation implements AutoCloseable {
     /**
      * Closes this allocation and releases its native memory. Repeated calls have no effect.
      */
+    @Override
     public void close() {
         if (closed.compareAndSet(false, true)) arena.close();
     }

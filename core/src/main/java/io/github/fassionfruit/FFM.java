@@ -114,10 +114,12 @@ public final class FFM {
     }
 
     /**
-     * Allocates native memory with the platform's default byte alignment.
+     * Allocates native memory with an explicit power-of-two byte alignment.
+     *
      * @param byteSize the number of bytes to allocate
+     * @param byteAlignment the required byte alignment
      * @return an owner for the allocated native memory
-     * @throws IllegalArgumentException if {@code byteSize} is negative
+     * @throws IllegalArgumentException if the size is negative or the alignment is not a positive power of two
      */
     public static NativeAllocation allocate(long byteSize, long byteAlignment) {
         return new NativeAllocation(byteSize, byteAlignment);

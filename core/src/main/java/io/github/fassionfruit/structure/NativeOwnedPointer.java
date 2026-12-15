@@ -43,6 +43,7 @@ public final class NativeOwnedPointer implements AutoCloseable {
     /**
      * Invokes the deallocator at most once and marks this owner as closed.
      */
+    @Override
     public void close() {
         if (closed.compareAndSet(false, true)) deallocator.accept(segment);
     }
