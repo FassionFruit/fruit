@@ -26,11 +26,14 @@ public final class JvmStructureHandler {
     private JvmStructureHandler() {
     }
 
-    /** Allocates and populates a vtable structure in the supplied arena. 
-     * @param type the type argument
-     * @param implementation the implementation argument
-     * @param arena the arena argument
-     * @return the export result
+    /**
+     * Allocates a native vtable and creates an upcall stub for each declared JVM method.
+     * @param <T> the {@link io.github.fassionfruit.annotation.structure.JvmStructure}-annotated interface type
+     * @param type the interface that declares the vtable methods
+     * @param implementation the Java object invoked by native callers
+     * @param arena the arena that owns the vtable and all generated stubs
+     * @return the native segment containing the vtable
+     * @throws IllegalArgumentException if the implementation is null or the interface layout is invalid
      */
     public static <T> MemorySegment export(
             Class<T> type,

@@ -29,8 +29,9 @@ public final class NativeAllocation implements AutoCloseable {
     }
 
     /**
-     * segment.
-     * @return the segment result
+     * Returns the memory segment owned by this allocation.
+     * @return the allocated segment
+     * @throws IllegalStateException if this allocation has been closed
      */
     public MemorySegment segment() {
         ensureOpen();
@@ -38,15 +39,25 @@ public final class NativeAllocation implements AutoCloseable {
     }
 
     /**
-     * byteSize.
-     * @return the byteSize result
+     * Returns the size of the allocated memory region in bytes.
+     * @return the allocation size in bytes
      */
     public long byteSize() { return segment.byteSize(); }
 
     /**
-     * structure.
-     * @param type the type argument
-     * @return the structure result
+     * Indicates whether this allocation has been closed.
+     *
+     * @return {@code true} if the native memory has been released
+     */
+    public boolean isClosed() { return closed.get(); }
+
+    /**
+     * Creates a structure or union proxy over the beginning of this allocation.
+     * @param <T> the structure or union interface type
+     * @param type the interface annotated with {@link NativeStructure} or {@link NativeUnion}
+     * @return a proxy backed by this allocation
+     * @throws IllegalArgumentException if the type is not an annotated structure or union, or if the allocation is too small
+     * @throws IllegalStateException if this allocation has been closed
      */
     public <T> T structure(Class<T> type) {
         ensureOpen();
@@ -62,10 +73,8 @@ public final class NativeAllocation implements AutoCloseable {
         if (closed.get()) throw new IllegalStateException("Native allocation has been closed");
     }
 
-    @Override
     /**
-     * close.
-
+     * Closes this allocation and releases its native memory. Repeated calls have no effect.
      */
     public void close() {
         if (closed.compareAndSet(false, true)) arena.close();

@@ -35,11 +35,13 @@ public final class NativeValueConverter {
     private NativeValueConverter() {
     }
 
-    /** Converts a Java value to the carrier expected by a native call. 
-     * @param type the type argument
-     * @param value the value argument
-     * @param arena the arena argument
-     * @return the toNative result
+    /**
+     * Converts a Java value to the FFM carrier expected by a native function.
+     * @param type the declared Java parameter type
+     * @param value the Java value to convert
+     * @param arena the arena used for temporary strings and callback stubs
+     * @return the value in the carrier representation expected by the linker
+     * @throws IllegalArgumentException if the value is incompatible with the declared type
      */
     public static Object toNative(Class<?> type, Object value, Arena arena) {
         if (value == null) {
@@ -118,11 +120,12 @@ public final class NativeValueConverter {
     }
 
     /**
-     * toNative.
-     * @param parameter the parameter argument
-     * @param value the value argument
-     * @param arena the arena argument
-     * @return the toNative result
+     * Converts a Java method parameter value to its native carrier, enforcing {@link NativePointer} nullability.
+     * @param parameter the reflected parameter declaration
+     * @param value the argument supplied by the caller
+     * @param arena the arena used for temporary native allocations
+     * @return the converted native carrier value
+     * @throws IllegalArgumentException if a non-nullable pointer parameter receives {@code null}, or if conversion fails
      */
     public static Object toNative(
             Parameter parameter,
@@ -149,10 +152,12 @@ public final class NativeValueConverter {
         );
     }
 
-    /** Converts a native carrier value to the declared Java type. 
-     * @param type the type argument
-     * @param value the value argument
-     * @return the fromNative result
+    /**
+     * Converts a native FFM carrier value to the declared Java return or parameter type.
+     * @param type the declared Java type
+     * @param value the value returned by the native linker
+     * @return the converted Java value
+     * @throws IllegalArgumentException if the native value cannot be represented by the declared Java type
      */
     public static Object fromNative(Class<?> type, Object value) {
         if (type == void.class) return null;
@@ -217,11 +222,12 @@ public final class NativeValueConverter {
     }
 
     /**
-     * createCallbackStub.
-     * @param type the type argument
-     * @param callback the callback argument
-     * @param arena the arena argument
-     * @return the createCallbackStub result
+     * Creates an upcall stub that adapts a Java callback to the native function-pointer ABI.
+     * @param type the callback interface annotated with {@link NativeCallback}
+     * @param callback the Java object implementing the callback interface
+     * @param arena the arena that owns the upcall stub
+     * @return the native function pointer for the callback
+     * @throws IllegalArgumentException if the callback interface is invalid or its method signature is unsupported
      */
     public static MemorySegment createCallbackStub(
             Class<?> type,

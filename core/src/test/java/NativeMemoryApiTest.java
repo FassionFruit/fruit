@@ -81,6 +81,7 @@ class NativeMemoryApiTest {
         assertEquals(16, allocation.segment().byteSize());
         allocation.close();
         allocation.close();
+        assertTrue(allocation.isClosed());
         assertThrows(IllegalStateException.class, allocation::segment);
     }
 

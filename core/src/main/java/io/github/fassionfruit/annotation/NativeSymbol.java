@@ -9,6 +9,10 @@ import java.lang.annotation.Target;
 @Retention(RetentionPolicy.RUNTIME)
 @Target(ElementType.METHOD)
 public @interface NativeSymbol {
-    /** The exported native symbol name. */
+    /**
+     * Returns the exact exported symbol name to resolve in the native library.
+     *
+     * @return the native symbol name
+     */
     String value();
 }

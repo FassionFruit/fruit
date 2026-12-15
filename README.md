@@ -55,11 +55,11 @@ repositories {
 }
 
 dependencies {
-    implementation("io.github.fassionfruit:core:0.6.0")
+    implementation("io.github.fassionfruit:core:0.6.1")
 }
 ```
 
-The core artifact brings in the API module transitively. The Gradle plugin is published separately through the Gradle Plugin Portal.
+The `core` artifact contains the runtime and annotation API. The legacy `api` artifact is retained as a compatibility entry point and brings in `core` transitively. You can depend on either `io.github.fassionfruit:core:0.6.1` or `io.github.fassionfruit:api:0.6.1`; both provide the complete library. The Gradle plugin is published separately through the Gradle Plugin Portal.
 
 ### Define a Native Library
 
@@ -222,8 +222,8 @@ Some integration tests require a C compiler to build native test libraries.
 
 | Module | Description |
 |---|---|
-| `api` | Public API and annotations |
-| `core` | FFM binding implementation |
+| `api` | Compatibility artifact that transitively provides `core` |
+| `core` | FFM binding implementation and public annotations |
 | `native` | Native test libraries |
 | `gradle-plugin` | Gradle plugin for native builds and automatic binding generation |
 | `buildSrc` | Shared Gradle build logic |

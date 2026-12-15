@@ -7,7 +7,11 @@ import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
 import java.lang.reflect.Field;
 
-/** A bounded view over a fixed-size native array field. */
+/**
+ * A bounded view over a fixed-size native array field.
+ *
+ * @param <T> the Java type used to represent each array element
+ */
 public final class NativeArray<T> {
 
     private final Class<T> componentType;
@@ -27,16 +31,20 @@ public final class NativeArray<T> {
         this.stride = stride;
     }
 
-    /** Returns the number of elements in this native array. 
-     * @return the length result
+    /**
+     * Returns the number of elements in this fixed-size native array.
+     * @return the element count
      */
     public int length() {
         return length;
     }
 
-    /** Reads the element at {@code index}. 
-     * @param index the index argument
-     * @return the get result
+    /**
+     * Reads the element at the specified zero-based index.
+     * @param index the zero-based element index
+     * @return the decoded Java value at {@code index}
+     * @throws IndexOutOfBoundsException if {@code index} is outside this array
+     * @throws IllegalArgumentException if the component type or native enum value is unsupported
      */
     public T get(int index) {
         checkIndex(index);
@@ -85,9 +93,12 @@ public final class NativeArray<T> {
         return componentType.cast(value);
     }
 
-    /** Writes {@code value} to the element at {@code index}. 
-     * @param index the index argument
-     * @param value the value argument
+    /**
+     * Writes a Java value to the specified zero-based array index.
+     * @param index the zero-based element index
+     * @param value the value to write; {@code null} is permitted only for pointer elements
+     * @throws IndexOutOfBoundsException if {@code index} is outside this array
+     * @throws IllegalArgumentException if the value is null for a non-pointer element or the component type is unsupported
      */
     public void set(int index, T value) {
         checkIndex(index);

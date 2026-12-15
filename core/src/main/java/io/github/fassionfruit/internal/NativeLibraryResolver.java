@@ -14,18 +14,25 @@ public final class NativeLibraryResolver {
     private NativeLibraryResolver() {
     }
 
-    /** Resolves a library name to an existing native library path. 
-     * @param libraryName the libraryName argument
-     * @return the resolve result
+    /**
+     * Resolves a native library name or path using the default class loader.
+     * @param libraryName the library name or path to resolve
+     * @return the path to the resolved native library
+     * @throws IllegalArgumentException if the name is empty or the library cannot be found
+     * @throws UnsupportedOperationException if the current operating system or architecture is unsupported
      */
     public static Path resolve(String libraryName) {
         return resolve(libraryName, NativeLibraryResolver.class.getClassLoader());
     }
 
-    /** Resolves a native library from the filesystem or a classpath resource. 
-     * @param libraryName the libraryName argument
-     * @param classLoader the classLoader argument
-     * @return the resolve result
+    /**
+     * Resolves a native library from the filesystem, the Java library path, or a classpath resource.
+     * @param libraryName the library name or path to resolve
+     * @param classLoader the class loader used to search packaged native resources; {@code null} uses the system class loader
+     * @return the path to the resolved native library
+     * @throws IllegalArgumentException if the name is empty or the library cannot be found
+     * @throws UnsupportedOperationException if the current operating system or architecture is unsupported
+     * @throws IllegalStateException if a classpath resource cannot be extracted
      */
     public static Path resolve(String libraryName, ClassLoader classLoader) {
         if (libraryName == null || libraryName.isBlank()) {

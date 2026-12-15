@@ -14,6 +14,8 @@ repositories {
 }
 
 dependencies {
+    api(project(":core"))
+
     testImplementation(platform("org.junit:junit-bom:6.1.3"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
@@ -47,7 +49,7 @@ java {
 object Meta {
     const val ARTIFACT_ID = "api"
 
-    const val DESC = "FassionFruit Java FFM binding API"
+    const val DESC = "FassionFruit API compatibility artifact; brings in the core library"
     const val LICENSE = "Apache License, Version 2.0"
     const val LICENSE_URL = "https://www.apache.org/licenses/LICENSE-2.0.txt"
 
@@ -73,7 +75,7 @@ sonatypeCentralPublishExtension {
     )
 
     pom {
-        name.set("FassionFruit Core")
+        name.set("FassionFruit API Compatibility")
         description.set(Meta.DESC)
         url.set("https://github.com/${Meta.GITHUB_REPO}")
 

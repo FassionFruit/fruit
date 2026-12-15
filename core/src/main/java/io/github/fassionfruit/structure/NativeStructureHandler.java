@@ -27,10 +27,23 @@ public final class NativeStructureHandler implements InvocationHandler {
     private final Arena stringArena;
     private final Map<Method, FieldInfo> fields = new HashMap<>();
 
+    /**
+     * Creates an invocation handler for an annotated structure or union interface.
+     * @param type the interface describing the native fields
+     * @param segment the memory segment containing the structure or union
+     * @throws IllegalArgumentException if the interface contains unsupported field declarations
+     */
     public NativeStructureHandler(Class<?> type, MemorySegment segment) {
         this(type, segment, Arena.ofAuto());
     }
 
+    /**
+     * Creates an invocation handler and specifies the arena used to store Java string fields.
+     * @param type the interface describing the native fields
+     * @param segment the memory segment containing the structure or union
+     * @param stringArena the arena that owns strings written through this handler
+     * @throws IllegalArgumentException if the interface contains unsupported field declarations
+     */
     public NativeStructureHandler(
             Class<?> type,
             MemorySegment segment,
@@ -73,20 +86,26 @@ public final class NativeStructureHandler implements InvocationHandler {
         }
     }
 
-    /** Creates a proxy over an existing native structure or union segment. 
-     * @param type the type argument
-     * @param segment the segment argument
-     * @return the create result
+    /**
+     * Creates a proxy over an existing native structure or union segment.
+     * @param <T> the structure or union interface type
+     * @param type the interface annotated with {@link NativeStructure} or {@link NativeUnion}
+     * @param segment the segment backing the native value
+     * @return a proxy that reads and writes the supplied segment
+     * @throws IllegalArgumentException if {@code type} is not an annotated interface
      */
     public static <T> T create(Class<T> type, MemorySegment segment) {
         return create(type, segment, Arena.ofAuto());
     }
 
-    /** Creates a proxy and uses the supplied arena for string field storage. 
-     * @param type the type argument
-     * @param segment the segment argument
-     * @param stringArena the stringArena argument
-     * @return the create result
+    /**
+     * Creates a proxy and uses the supplied arena for string field storage.
+     * @param <T> the structure or union interface type
+     * @param type the interface annotated with {@link NativeStructure} or {@link NativeUnion}
+     * @param segment the segment backing the native value
+     * @param stringArena the arena used for strings assigned to fields
+     * @return a proxy that reads and writes the supplied segment
+     * @throws IllegalArgumentException if {@code type} is not an annotated interface
      */
     public static <T> T create(
             Class<T> type,
@@ -113,9 +132,11 @@ public final class NativeStructureHandler implements InvocationHandler {
         ));
     }
 
-    /** Returns the native segment backing a structure or union proxy. 
-     * @param proxy the proxy argument
-     * @return the getSegment result
+    /**
+     * Returns the memory segment backing a structure or union proxy.
+     * @param proxy the proxy created by this handler
+     * @return the segment backing the proxy
+     * @throws IllegalArgumentException if {@code proxy} is not a structure or union proxy
      */
     public static MemorySegment getSegment(Object proxy) {
         if (proxy == null || !Proxy.isProxyClass(proxy.getClass())) {
@@ -133,13 +154,13 @@ public final class NativeStructureHandler implements InvocationHandler {
         return handler.segment;
     }
 
-    @Override
     /**
-     * invoke.
-     * @param proxy the proxy argument
-     * @param method the method argument
-     * @param args the args argument
-     * @return the invoke result
+     * Dispatches a proxy method to the corresponding native field getter or setter.
+     * @param proxy the proxy receiving the method call
+     * @param method the annotated field method being invoked
+     * @param args the method arguments, or {@code null} for a getter
+     * @return the decoded field value for a getter, or {@code null} for a setter
+     * @throws UnsupportedOperationException if the method is not a supported native field accessor
      */
     public Object invoke(Object proxy, Method method, Object[] args) {
         if (method.getDeclaringClass() == Object.class) {

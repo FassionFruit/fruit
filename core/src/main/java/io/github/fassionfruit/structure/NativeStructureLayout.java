@@ -25,9 +25,11 @@ public final class NativeStructureLayout {
     private NativeStructureLayout() {
     }
 
-    /** Creates the ABI layout for a native structure or union interface. 
-     * @param type the type argument
-     * @return the create result
+    /**
+     * Builds the platform ABI layout for an annotated native structure or union interface.
+     * @param type the interface annotated with {@link NativeStructure} or {@link NativeUnion}
+     * @return the group layout describing the native fields, padding, and alignment
+     * @throws IllegalArgumentException if the type or any field declaration is invalid
      */
     public static GroupLayout create(Class<?> type) {
         if (!type.isInterface()) {
@@ -195,10 +197,12 @@ public final class NativeStructureLayout {
         ).withByteAlignment(maxAlignment);
     }
 
-    /** Returns the byte offset of a named structure or union member. 
-     * @param type the type argument
-     * @param fieldName the fieldName argument
-     * @return the offset result
+    /**
+     * Returns the byte offset of a named member in a native structure or union.
+     * @param type the annotated structure or union interface
+     * @param fieldName the native member name declared by {@link NativeField#value()}
+     * @return the member's byte offset from the start of the aggregate
+     * @throws IllegalArgumentException if the aggregate declaration is invalid
      */
     public static long offset(Class<?> type, String fieldName) {
         return create(type).byteOffset(
@@ -206,10 +210,12 @@ public final class NativeStructureLayout {
         );
     }
 
-    /** Returns the layout of a named structure or union member. 
-     * @param type the type argument
-     * @param fieldName the fieldName argument
-     * @return the fieldLayout result
+    /**
+     * Returns the memory layout of a named member in a native structure or union.
+     * @param type the annotated structure or union interface
+     * @param fieldName the native member name declared by {@link NativeField#value()}
+     * @return the member's memory layout
+     * @throws IllegalArgumentException if the aggregate declaration is invalid
      */
     public static MemoryLayout fieldLayout(Class<?> type, String fieldName) {
         return create(type).select(
@@ -217,9 +223,11 @@ public final class NativeStructureLayout {
         );
     }
 
-    /** Maps a Java field type to its inline native memory layout. 
-     * @param type the type argument
-     * @return the map result
+    /**
+     * Maps a supported Java field type to its inline native memory layout.
+     * @param type the Java field type
+     * @return the corresponding memory layout
+     * @throws IllegalArgumentException if the field type is unsupported or represents a callback
      */
     public static MemoryLayout map(Class<?> type) {
         if (type.isAnnotationPresent(NativeCallback.class)) {

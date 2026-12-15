@@ -15,13 +15,17 @@ import io.github.fassionfruit.structure.NativeStructureLayout;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 
+/** Entry point for annotation-driven Java FFM bindings. */
 public final class FFM {
     private FFM() {
     }
 
-    /** Loads the native library declared by {@link NativeLibrary}. 
-     * @param type the type argument
-     * @return the load result
+    /**
+     * Loads the native library declared by {@link NativeLibrary} and creates a proxy implementing the binding interface.
+     * @param <T> the binding interface type
+     * @param type the annotated native binding interface
+     * @return a proxy that dispatches calls to the declared native symbols
+     * @throws IllegalArgumentException if {@code type} is not an interface annotated with {@link NativeLibrary}
      */
     public static <T> T load(Class<T> type) {
         if (!type.isInterface()) {
@@ -42,16 +46,13 @@ public final class FFM {
     }
 
     /**
-     * Creates a native-callable callback whose lifetime is controlled by the supplied arena.
-     *
-     * <p>Use the returned segment with a {@link MemorySegment} binding parameter when
-     * native code retains the callback after the current downcall returns. Keep the
-     * arena alive until native code no longer uses the callback.</p>
-     
-     * @param type the type argument
-     * @param implementation the implementation argument
-     * @param arena the arena argument
-     * @return the callback result
+     * Creates a native-callable callback stub whose lifetime is controlled by {@code arena}.
+     * @param <T> the callback interface type
+     * @param type the interface annotated with {@link NativeCallback}
+     * @param implementation the Java callback implementation
+     * @param arena the arena that controls the stub's lifetime
+     * @return a native function pointer for the callback
+     * @throws IllegalArgumentException if the callback type or implementation is invalid, or if {@code arena} is null
      */
     public static <T> MemorySegment callback(
             Class<T> type,
@@ -87,10 +88,13 @@ public final class FFM {
         );
     }
 
-    /** Creates a persistent callback backed by a shared arena. 
-     * @param type the type argument
-     * @param implementation the implementation argument
-     * @return the callback result
+    /**
+     * Creates a persistent native callback managed by a closeable handle.
+     * @param <T> the callback interface type
+     * @param type the interface annotated with {@link NativeCallback}
+     * @param implementation the Java callback implementation
+     * @return a handle that owns the callback stub until it is closed
+     * @throws IllegalArgumentException if the callback type or implementation is invalid
      */
     public static <T> NativeCallbackHandle<T> callback(Class<T> type, T implementation) {
         if (!type.isInterface()) throw new IllegalArgumentException(type.getName() + " must be an interface");
@@ -99,43 +103,53 @@ public final class FFM {
         return new NativeCallbackHandle<>(type, implementation);
     }
 
-    /** Allocates native memory owned by a closeable shared arena. 
-     * @param byteSize the byteSize argument
-     * @return the allocate result
+    /**
+     * Allocates native memory with the platform's default byte alignment.
+     * @param byteSize the number of bytes to allocate
+     * @return an owner for the allocated native memory
+     * @throws IllegalArgumentException if {@code byteSize} is negative
      */
     public static NativeAllocation allocate(long byteSize) {
         return allocate(byteSize, 1);
     }
 
-    /** Allocates aligned native memory owned by a closeable shared arena. 
-     * @param byteSize the byteSize argument
-     * @param byteAlignment the byteAlignment argument
-     * @return the allocate result
+    /**
+     * Allocates native memory with the platform's default byte alignment.
+     * @param byteSize the number of bytes to allocate
+     * @return an owner for the allocated native memory
+     * @throws IllegalArgumentException if {@code byteSize} is negative
      */
     public static NativeAllocation allocate(long byteSize, long byteAlignment) {
         return new NativeAllocation(byteSize, byteAlignment);
     }
 
-    /** Takes ownership of a native pointer and releases it with the supplied deallocator. 
-     * @param pointer the pointer argument
-     * @param deallocator the deallocator argument
-     * @return the own result
+    /**
+     * Wraps a non-null native pointer with an explicit deallocator.
+     * @param pointer the native pointer whose ownership is transferred
+     * @param deallocator the action that releases the pointer
+     * @return an owner that invokes the deallocator at most once
+     * @throws NullPointerException if {@code deallocator} is null
+     * @throws IllegalArgumentException if {@code pointer} is null or points to address zero
      */
     public static NativeOwnedPointer own(MemorySegment pointer, java.util.function.Consumer<MemorySegment> deallocator) {
         return new NativeOwnedPointer(pointer, deallocator);
     }
 
-    /** Returns the errno captured by the most recent native call on this thread. 
-     * @return the lastErrno result
+    /**
+     * Returns the {@code errno} value captured by the most recent {@link NativeErrno}-annotated call on the current thread.
+     * @return the captured errno value, or {@code 0} if no value has been captured on this thread
      */
     public static int lastErrno() {
         return NativeLoader.lastErrno();
     }
 
-    /** Allocates a native structure or union in the supplied arena. 
-     * @param type the type argument
-     * @param arena the arena argument
-     * @return the allocateStructure result
+    /**
+     * Allocates native memory for an annotated structure or union and returns a proxy over it.
+     * @param <T> the structure or union interface type
+     * @param type the interface annotated with {@link NativeStructure} or {@link NativeUnion}
+     * @param arena the arena that owns the allocated memory
+     * @return a proxy backed by the allocated native segment
+     * @throws IllegalArgumentException if {@code type} is not an annotated interface
      */
     public static <T> T allocateStructure(Class<T> type, Arena arena) {
         if (!type.isInterface()) {
@@ -158,11 +172,14 @@ public final class FFM {
         return NativeStructureHandler.create(type, segment, arena);
     }
 
-    /** Exports an implementation as a native-callable JVM structure. 
-     * @param type the type argument
-     * @param implementation the implementation argument
-     * @param arena the arena argument
-     * @return the export result
+    /**
+     * Exports a Java implementation as a native-callable vtable structure.
+     * @param <T> the {@link JvmStructure}-annotated interface type
+     * @param type the interface that declares the native vtable layout
+     * @param implementation the Java object implementing the interface
+     * @param arena the arena that owns the vtable and its upcall stubs
+     * @return the native segment containing the context and method pointers
+     * @throws IllegalArgumentException if the type or implementation is invalid
      */
     public static <T> MemorySegment export(
             Class<T> type,

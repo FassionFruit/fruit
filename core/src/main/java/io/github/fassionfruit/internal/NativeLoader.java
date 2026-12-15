@@ -38,17 +38,23 @@ public final class NativeLoader {
     private NativeLoader() {
     }
 
-    /** Returns the last errno captured on the current thread. 
-     * @return the lastErrno result
+    /**
+     * Returns the errno value most recently captured on the calling thread.
+     * @return the captured errno value, or {@code 0} if no call has captured errno on this thread
      */
     public static int lastErrno() {
         return LAST_ERRNO.get();
     }
 
-    /** Loads {@code libraryName} and binds its symbols to {@code type}. 
-     * @param type the type argument
-     * @param libraryName the libraryName argument
-     * @return the load result
+    /**
+     * Loads a native library and creates a proxy for the supplied binding interface.
+     * @param <T> the binding interface type
+     * @param type the interface whose methods map to native symbols
+     * @param libraryName the native library name or path
+     * @return a proxy implementing {@code type}
+     * @throws IllegalArgumentException if {@code type} is not an interface or the library cannot be resolved
+     * @throws IllegalStateException if the native library cannot be loaded
+     * @throws UnsatisfiedLinkError if a declared native symbol cannot be found
      */
     public static <T> T load(Class<T> type, String libraryName) {
         if (!type.isInterface()) {
@@ -105,7 +111,7 @@ public final class NativeLoader {
         }
 
         @Override
-        /**
+    /**
          * invoke.
          * @param proxy the proxy argument
          * @param method the method argument

@@ -15,9 +15,11 @@ public final class NativeTypeMapper {
     private NativeTypeMapper() {
     }
 
-    /** Creates a native function descriptor for a Java method. 
-     * @param method the method argument
-     * @return the createDescriptor result
+    /**
+     * Builds the FFM function descriptor for a Java native-binding method.
+     * @param method the method whose parameter and return types define the native signature
+     * @return the corresponding native function descriptor
+     * @throws IllegalArgumentException if a Java type cannot be represented by the supported native ABI
      */
     public static FunctionDescriptor createDescriptor(Method method) {
         Class<?> returnType = method.getReturnType();
@@ -48,9 +50,11 @@ public final class NativeTypeMapper {
         );
     }
 
-    /** Creates a descriptor for a method stored in a JVM vtable. 
-     * @param method the method argument
-     * @return the createJvmMethodDescriptor result
+    /**
+     * Builds a function descriptor for a JVM vtable method, including its leading context pointer.
+     * @param method the Java method exported through the vtable
+     * @return the descriptor with the context pointer as its first argument
+     * @throws IllegalArgumentException if a Java type cannot be represented by the supported native ABI
      */
     public static FunctionDescriptor createJvmMethodDescriptor(Method method) {
         FunctionDescriptor descriptor = createDescriptor(method);
@@ -75,9 +79,11 @@ public final class NativeTypeMapper {
         );
     }
 
-    /** Returns the native value layout for a supported Java type. 
-     * @param type the type argument
-     * @return the map result
+    /**
+     * Returns the native memory layout used to represent a Java type.
+     * @param type the Java type to map
+     * @return the corresponding FFM memory layout
+     * @throws IllegalArgumentException if the type is not supported
      */
     public static MemoryLayout map(Class<?> type) {
         if (type.isAnnotationPresent(NativeCallback.class)) {

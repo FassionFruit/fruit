@@ -23,9 +23,11 @@ public final class JvmStructureLayout {
     private JvmStructureLayout() {
     }
 
-    /** Creates the vtable layout for a JVM structure interface. 
-     * @param type the type argument
-     * @return the create result
+    /**
+     * Creates or retrieves the native vtable layout for a {@code @JvmStructure} interface.
+     * @param type the annotated interface type
+     * @return a structure layout containing the context pointer and ordered method pointers
+     * @throws IllegalArgumentException if the type is not an annotated interface or its method declarations are invalid
      */
     public static MemoryLayout create(Class<?> type) {
         if (!type.isInterface()) {
@@ -59,9 +61,11 @@ public final class JvmStructureLayout {
         return MemoryLayout.structLayout(layouts);
     }
 
-    /** Returns the ordered abstract methods exported by a JVM structure. 
-     * @param type the type argument
-     * @return the getMethods result
+    /**
+     * Returns the abstract methods of a JVM structure in their declared native slot order.
+     * @param type the {@code @JvmStructure}-annotated interface type
+     * @return an immutable list of methods ordered by {@link JvmMethod#order()}
+     * @throws IllegalArgumentException if a method lacks {@link JvmMethod}, has an invalid or duplicate order, is overloaded, or if the order sequence is not contiguous
      */
     public static List<Method> getMethods(Class<?> type) {
         Method[] declaredMethods = type.getMethods();
