@@ -44,8 +44,12 @@ abstract class NativeBuildTask @Inject constructor(
     @get:OutputDirectory
     abstract val outputDirectory: DirectoryProperty
 
-    @get:OutputDirectory
+    @get:LocalState
     abstract val buildDirectory: DirectoryProperty
+
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val cmakeToolchainInputs: ConfigurableFileCollection
 
     @get:Input
     abstract val buildSystem: Property<NativeBuildSystem>
@@ -216,16 +220,18 @@ abstract class NativeBuildTask @Inject constructor(
                     errorOutput = stderr
                 }
             } catch (exception: Exception) {
-                logger.warn("FassionFruit: Clang AST extraction failed for ${sourceFile.name}: ${stderr.toString(Charsets.UTF_8)}")
-                return@forEach
+                throw GradleException(
+                    "Clang AST extraction failed for ${sourceFile.name}: ${stderr.toString(Charsets.UTF_8).ifBlank { exception.message.orEmpty() }}",
+                    exception
+                )
             }
 
             val root = try {
                 JsonSlurper().parseText(stdout.toString(Charsets.UTF_8)) as? Map<*, *>
+                    ?: throw GradleException("Clang AST root is not a JSON object")
             } catch (exception: Exception) {
-                logger.warn("FassionFruit: could not parse Clang AST for ${sourceFile.name}")
-                null
-            } ?: return@forEach
+                throw GradleException("Could not parse Clang AST for ${sourceFile.name}", exception)
+            }
 
             val functions = collectNodes(root, setOf("FunctionDecl"))
                 .mapNotNull { node ->

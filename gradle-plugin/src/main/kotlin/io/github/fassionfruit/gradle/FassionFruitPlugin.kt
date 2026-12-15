@@ -60,6 +60,11 @@ class FassionFruitPlugin : Plugin<Project> {
             target.set(extension.native.build.target)
             nativeTargets.set(extension.native.build.crossPlatforms)
             cmakeToolchainFiles.set(extension.native.build.toolchainFiles)
+            cmakeToolchainInputs.from(
+                extension.native.build.toolchainFiles.map { files ->
+                    files.values.map { project.file(it) }
+                }
+            )
 
             onlyIf("Native project is not empty") {
                 !nativeSourceFiles.isEmpty
