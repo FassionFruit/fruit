@@ -323,12 +323,12 @@ public final class NativeValueConverter {
             Arena arena,
             Object[] nativeArguments
     ) throws Throwable {
-        Class<?>[] parameterTypes = method.getParameterTypes();
-        Object[] arguments = new Object[parameterTypes.length];
+        Class<?>[] parameterTypes = callbackInvoker.type().parameterArray();
+        Object[] arguments = new Object[parameterTypes.length - 1];
 
-        for (int i = 0; i < parameterTypes.length; i++) {
+        for (int i = 0; i < arguments.length; i++) {
             arguments[i] = fromNative(
-                    parameterTypes[i],
+                    parameterTypes[i + 1],
                     nativeArguments[i]
             );
         }
