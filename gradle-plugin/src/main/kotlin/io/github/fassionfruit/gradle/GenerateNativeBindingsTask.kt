@@ -35,11 +35,23 @@ abstract class GenerateNativeBindingsTask : DefaultTask() {
             .sortedBy { it.absolutePath }
             .flatMap(NativeDslParser::parse)
 
-        val metadata = metadataFiles.asFileTree.files
+        val metadataEntries = metadataFiles.asFileTree.files
             .filter { it.isFile && it.extension.equals("json", true) }
             .sortedBy { it.absolutePath }
             .flatMap(::readMetadata)
-            .associateBy { it.library }
+        val metadataGroups = metadataEntries.groupBy { it.library }
+        metadataGroups.forEach { (library, entries) ->
+            val schemas = entries.map { metadata ->
+                metadata.functions to metadata.structures
+            }.distinct()
+            if (schemas.size > 1) {
+                throw GradleException(
+                    "Conflicting native metadata for library '$library'. " +
+                        "Its function or structure declarations differ between target platforms."
+                )
+            }
+        }
+        val metadata = metadataGroups.mapValues { (_, entries) -> entries.first() }
 
         if (metadata.isEmpty() && declarations.isEmpty()) {
             logger.lifecycle("FassionFruit: no native binding declarations found")

@@ -166,21 +166,48 @@ abstract class PackageNativeTask : DefaultTask() {
         val metadataRoot = outputRoot.resolve("metadata")
         Files.createDirectories(nativeRoot)
         Files.createDirectories(metadataRoot)
-        libraries.forEach { library ->
+        val libraryDestinations = libraries.map { library ->
             val relative = inputRoot.relativize(library)
-            val platformDirectory = if (relative.nameCount >= 3 && relative.getName(0).toString() == "native") {
-                relative.subpath(1, relative.nameCount - 1).toString()
-            } else {
+            if (relative.nameCount < 3 || relative.getName(0).toString() != "native") {
                 throw GradleException("Cross-target library is missing its platform directory: $library")
             }
+            val platformDirectory = relative.subpath(1, relative.nameCount - 1)
             val destination = nativeRoot.resolve(platformDirectory).resolve(library.fileName)
+            library to (platformDirectory to destination)
+        }
+        val duplicateLibraries = libraryDestinations.groupBy { it.second.second }.filterValues { it.size > 1 }
+        if (duplicateLibraries.isNotEmpty()) {
+            throw GradleException(
+                "Duplicate native library destinations: ${duplicateLibraries.keys.joinToString()}"
+            )
+        }
+        libraryDestinations.forEach { (library, platformAndDestination) ->
+            val (platformDirectory, destination) = platformAndDestination
             Files.createDirectories(destination.parent)
-            Files.copy(library, destination, StandardCopyOption.REPLACE_EXISTING)
+            Files.copy(library, destination)
             logger.lifecycle("FassionFruit: packaged ${library.fileName} for $platformDirectory")
         }
-        Files.walk(inputRoot).use { paths ->
-            paths.filter { Files.isRegularFile(it) && it.fileName.toString().endsWith(".ffm.json", true) }
-                .forEach { Files.copy(it, metadataRoot.resolve(it.fileName), StandardCopyOption.REPLACE_EXISTING) }
+
+        val metadataFiles = Files.walk(inputRoot).use { paths ->
+            paths.filter { Files.isRegularFile(it) && it.fileName.toString().endsWith(".ffm.json", true) }.toList()
+        }
+        val metadataDestinations = metadataFiles.map { metadata ->
+            val relative = inputRoot.relativize(metadata)
+            if (relative.nameCount < 3 || relative.getName(0).toString() != "native") {
+                throw GradleException("Cross-target metadata is missing its platform directory: $metadata")
+            }
+            metadata to metadataRoot.resolve(relative.subpath(1, relative.nameCount))
+        }
+        val duplicateMetadata = metadataDestinations.groupBy { it.second }.filterValues { it.size > 1 }
+        if (duplicateMetadata.isNotEmpty()) {
+            throw GradleException(
+                "Duplicate FassionFruit metadata destinations: ${duplicateMetadata.keys.joinToString()}"
+            )
+        }
+        metadataDestinations.forEach { (metadata, destination) ->
+            Files.createDirectories(destination.parent)
+            Files.copy(metadata, destination)
+            logger.lifecycle("FassionFruit: packaged metadata ${destination.fileName}")
         }
         logger.lifecycle("FassionFruit: packaged ${libraries.size} native libraries for ${nativeTargets.get().joinToString { it.dslName }}")
     }

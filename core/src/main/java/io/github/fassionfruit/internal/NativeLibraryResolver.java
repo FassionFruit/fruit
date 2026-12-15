@@ -9,7 +9,7 @@ import java.nio.file.Path;
 /** Resolves platform-specific native library names and paths. */
 public final class NativeLibraryResolver {
 
-    private static final String OS = System.getProperty("os.name").toLowerCase();
+    private static final String OS = System.getProperty("os.name", "").toLowerCase();
 
     private NativeLibraryResolver() {
     }
@@ -88,23 +88,37 @@ public final class NativeLibraryResolver {
     }
 
     private static String platformDirectory() {
-        String os = OS;
+        return normalizeOs(OS) + "-"
+                + normalizeArchitecture(System.getProperty("os.arch", ""));
+    }
+
+    private static String normalizeOs(String value) {
+        String os = value.toLowerCase();
         if (os.contains("mac") || os.contains("darwin")) {
-            os = "macos";
-        } else if (os.contains("win")) {
-            os = "windows";
-        } else if (os.contains("linux") || os.contains("unix")) {
-            os = "linux";
+            return "macos";
         }
+        if (os.contains("win")) {
+            return "windows";
+        }
+        if (os.contains("linux")) {
+            return "linux";
+        }
+        throw new UnsupportedOperationException(
+                "Unsupported operating system: " + value
+        );
+    }
 
-        String architecture = System.getProperty("os.arch").toLowerCase();
-        architecture = switch (architecture) {
-            case "amd64", "x64" -> "x86_64";
-            case "arm64" -> "aarch64";
-            default -> architecture;
+    private static String normalizeArchitecture(String value) {
+        return switch (value.toLowerCase()) {
+            case "amd64", "x86_64", "x64" -> "x86_64";
+            case "arm64", "aarch64" -> "aarch64";
+            case "i386", "i486", "i586", "i686", "x86" -> "x86";
+            case "arm", "arm32", "armv7", "armv7l" -> "arm";
+            case "riscv64" -> "riscv64";
+            default -> throw new UnsupportedOperationException(
+                    "Unsupported native architecture: " + value
+            );
         };
-
-        return os + "-" + architecture;
     }
 
     private static Path extractResource(InputStream resource, String fileName) {
@@ -125,7 +139,8 @@ public final class NativeLibraryResolver {
     }
 
     private static String addPlatformName(String name, boolean explicitPath) {
-        if (OS.contains("mac") || OS.contains("darwin")) {
+        String normalizedOs = normalizeOs(OS);
+        if (normalizedOs.equals("macos")) {
             if (!explicitPath && !name.substring(name.lastIndexOf('/') + 1).startsWith("lib")) {
                 name = addLibPrefix(name);
             }
@@ -133,11 +148,11 @@ public final class NativeLibraryResolver {
             return name + ".dylib";
         }
 
-        if (OS.contains("win")) {
+        if (normalizedOs.equals("windows")) {
             return name + ".dll";
         }
 
-        if (OS.contains("linux") || OS.contains("unix") || OS.contains("bsd")) {
+        if (normalizedOs.equals("linux")) {
             if (!explicitPath && !name.substring(name.lastIndexOf('/') + 1).startsWith("lib")) {
                 name = addLibPrefix(name);
             }
