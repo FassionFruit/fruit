@@ -18,6 +18,12 @@ public final class NativeTypeMapper {
     /** Creates a native function descriptor for a Java method. */
     public static FunctionDescriptor createDescriptor(Method method) {
         Class<?> returnType = method.getReturnType();
+        if (returnType == io.github.fassionfruit.NativeAllocation.class
+                || returnType == io.github.fassionfruit.NativeCallbackHandle.class
+                || returnType == io.github.fassionfruit.structure.NativeOwnedPointer.class) {
+            throw new IllegalArgumentException(
+                    "Owned native resources cannot be created implicitly from a return value: " + method);
+        }
 
         MemoryLayout[] parameterLayouts = new MemoryLayout[
                 method.getParameterCount()
@@ -75,6 +81,8 @@ public final class NativeTypeMapper {
         }
 
         if (type == String.class || type == java.lang.foreign.MemorySegment.class
+                || type == io.github.fassionfruit.NativeAllocation.class
+                || type == io.github.fassionfruit.NativeCallbackHandle.class
                 || type == io.github.fassionfruit.structure.NativePointerValue.class
                 || type == io.github.fassionfruit.structure.NativeOwnedPointer.class) {
             return ValueLayout.ADDRESS;

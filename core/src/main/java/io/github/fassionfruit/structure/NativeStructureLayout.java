@@ -66,6 +66,10 @@ public final class NativeStructureLayout {
             Class<?> elementType = getElementType(method);
             int length = annotation.length();
 
+            if (fieldType == NativeOwnedPointer.class) {
+                throw new IllegalArgumentException("NativeOwnedPointer cannot be stored as a structure field: " + name);
+            }
+
             if (method.isAnnotationPresent(NativePointer.class)
                     && fieldType != MemorySegment.class
                     && fieldType != NativePointerValue.class

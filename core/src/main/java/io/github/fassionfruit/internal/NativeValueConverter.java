@@ -182,7 +182,7 @@ public final class NativeValueConverter {
         if (type == NativePointerValue.class) return NativePointerValue.of((MemorySegment) value);
 
         if (type == NativeOwnedPointer.class) {
-            throw new IllegalArgumentException("NativeOwnedPointer return values require an explicit deallocator; declare MemorySegment or NativePointerValue and wrap the result with FFM.own");
+            throw new IllegalArgumentException("Native resource return values require an explicit ownership policy; declare MemorySegment or NativePointerValue and wrap native-owned pointers with FFM.own");
         }
 
         if (type == char.class || type == Character.class) {

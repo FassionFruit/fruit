@@ -3,6 +3,9 @@ import io.github.fassionfruit.NativeAllocation;
 import io.github.fassionfruit.NativeUnsigned;
 import io.github.fassionfruit.structure.NativeOwnedPointer;
 import io.github.fassionfruit.structure.NativePointerValue;
+import io.github.fassionfruit.annotation.structure.NativeField;
+import io.github.fassionfruit.annotation.structure.NativeStructure;
+import io.github.fassionfruit.structure.NativeStructureHandler;
 import org.junit.jupiter.api.Test;
 
 import java.lang.foreign.Arena;
@@ -13,6 +16,15 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 
 class NativeMemoryApiTest {
+    @NativeStructure
+    interface Point {
+        @NativeField(value = "x", order = 0)
+        int x();
+
+        @NativeField(value = "x", order = 0)
+        void x(int value);
+    }
+
     @Test
     void unsignedConversionsPreserveAllBits() {
         assertEquals(255, NativeUnsigned.toU8((byte) 0xff));
@@ -48,6 +60,19 @@ class NativeMemoryApiTest {
         NativePointerValue<MemorySegment> pointer = NativePointerValue.of(MemorySegment.NULL);
         assertTrue(pointer.isNull());
         assertNull(pointer.as(MemorySegment.class));
+    }
+
+    @Test
+    void typedPointerViewsDereferenceNativeStructures() {
+        try (Arena arena = Arena.ofConfined()) {
+            Point point = FFM.allocateStructure(Point.class, arena);
+            point.x(42);
+            NativePointerValue<Point> pointer = NativePointerValue.of(
+                    Point.class,
+                    NativeStructureHandler.getSegment(point)
+            );
+            assertEquals(42, pointer.get().x());
+        }
     }
 
     @Test

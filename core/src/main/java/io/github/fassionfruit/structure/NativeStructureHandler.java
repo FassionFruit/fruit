@@ -274,10 +274,6 @@ public final class NativeStructureHandler implements InvocationHandler {
             return NativePointerValue.of(segment.get(ValueLayout.ADDRESS, offset));
         }
 
-        if (fieldType == NativeOwnedPointer.class) {
-            throw new IllegalArgumentException("NativeOwnedPointer fields require an explicit deallocator");
-        }
-
         if (fieldType == NativeArray.class) {
             long stride = NativeStructureLayout.map(
                     field.elementType()
