@@ -13,7 +13,7 @@ plugins {
 rootProject.group = "io.github.fassionfruit"
 rootProject.version = "0.6.1"
 
-val publishedModules = setOf(":api", ":core", ":kotlin-dsl")
+val publishedModules = setOf(":core", ":kotlin-dsl")
 
 allprojects {
     group = rootProject.group
