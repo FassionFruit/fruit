@@ -8,7 +8,7 @@ group = rootProject.group
 version = rootProject.version
 
 dependencies {
-    api(project(":api"))
+    api(project(":core"))
 
     testImplementation(kotlin("test"))
     testImplementation("org.junit.jupiter:junit-jupiter:6.1.3")

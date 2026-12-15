@@ -4,6 +4,7 @@
 [![CI](https://github.com/FassionFruit/fruit/actions/workflows/ci.yml/badge.svg)](https://github.com/FassionFruit/fruit/actions/workflows/ci.yml)
 ![Maven Central Version](https://img.shields.io/maven-central/v/io.github.fassionfruit/core)
 ![Gradle Plugin Portal Version](https://img.shields.io/gradle-plugin-portal/v/io.github.fassionfruit)
+[![Kotlin](https://img.shields.io/badge/kotlin-2.4.21-blue.svg?logo=kotlin)](http://kotlinlang.org)
 ![GitHub License](https://img.shields.io/github/license/FassionFruit/Fruit)
 
 **A lightweight, annotation-driven binding library for Java's FFM.**
@@ -50,16 +51,19 @@ Java provides multiple approaches to native interoperability, each with differen
 Add Maven Central and the FassionFruit core dependency:
 
 ```kotlin
+plugins {
+    id("io.github.fassionfruit") version "version"
+}
+
 repositories {
     mavenCentral()
 }
 
 dependencies {
-    implementation("io.github.fassionfruit:core:0.6.1")
+    implementation("io.github.fassionfruit:core:(version)")
+    implementation("io.github.fassionfruit:kotlin-dsl:(version)") // for Kotlin
 }
 ```
-
-The `core` artifact contains the runtime and annotation API. The legacy `api` artifact is retained as a compatibility entry point and brings in `core` transitively. You can depend on either `io.github.fassionfruit:core:0.6.1` or `io.github.fassionfruit:api:0.6.1`; both provide the complete library. The Gradle plugin is published separately through the Gradle Plugin Portal.
 
 ### Define a Native Library
 

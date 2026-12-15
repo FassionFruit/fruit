@@ -253,11 +253,11 @@ public final class NativeLoader {
             validateCritical(method);
 
             NativeSymbol annotation = method.getAnnotation(NativeSymbol.class);
-            String symbolName = symbolOverrides.get(method.getName());
+            String override = symbolOverrides.get(method.getName());
+            final String symbolName = (override != null)
+                    ? override
+                    : (annotation != null ? annotation.value() : null);
 
-            if (symbolName == null && annotation != null) {
-                symbolName = annotation.value();
-            }
             if (symbolName == null || symbolName.isBlank()) {
                 throw new IllegalStateException(
                         method.getName() + " is missing @NativeSymbol or an explicit symbol mapping"
