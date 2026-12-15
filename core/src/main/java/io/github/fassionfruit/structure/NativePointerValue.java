@@ -52,11 +52,10 @@ public final class NativePointerValue<T> {
     public boolean isNull() { return segment.address() == 0; }
 
     /**
-     * Views the pointer as a {@link MemorySegment}, annotated structure, or annotated union.
-     * @param <R> the requested Java view type
-     * @param type the requested target type
-     * @return the pointer as the requested type, or {@code null} if the pointer is null
-     * @throws IllegalArgumentException if {@code type} is not {@link MemorySegment}, {@link NativeStructure}, or {@link NativeUnion}
+     * Dereferences this pointer using the target type supplied when the view was created.
+     *
+     * @return the target object, or {@code null} if this pointer is null
+     * @throws IllegalArgumentException if the declared target type is unsupported
      */
     public T get() { return as(targetType); }
 
