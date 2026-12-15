@@ -13,6 +13,7 @@ import java.lang.invoke.MethodType;
 import java.lang.invoke.VarHandle;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.lang.reflect.Parameter;
 import java.lang.reflect.Proxy;
 import java.nio.file.Path;
@@ -86,7 +87,9 @@ public final class NativeLoader {
             this.lookup = lookup;
 
             for (Method method : type.getMethods()) {
-                if (method.isAnnotationPresent(NativeField.class)) {
+                if (Modifier.isStatic(method.getModifiers())
+                        || method.isDefault()
+                        || method.isAnnotationPresent(NativeField.class)) {
                     continue;
                 }
 
@@ -110,6 +113,14 @@ public final class NativeLoader {
                     case "equals" -> proxy == (args == null ? null : args[0]);
                     default -> null;
                 };
+            }
+
+            if (method.isDefault()) {
+                return InvocationHandler.invokeDefault(
+                        proxy,
+                        method,
+                        args == null ? EMPTY_ARGUMENTS : args
+                );
             }
 
             InvocationPlan plan = plans.get(method);

@@ -26,6 +26,8 @@ With its Gradle plugin, FassionFruit can also automatically build native project
 - **Native callbacks** — Interact with Java code through native function pointers.
 - **Pure Java implementation** — Built on the standard Java FFM API without JNI.
 
+Callbacks passed directly as `@NativeCallback` parameters are scoped to that native call. For APIs that retain a callback pointer, create one with `FFM.callback(..., arena)` and pass the returned `MemorySegment` to a pointer parameter. Keep the arena alive for as long as native code may call it; use a shared arena when callbacks can arrive from other threads.
+
 ## Why FassionFruit?
 
 Java provides multiple approaches to native interoperability, each with different trade-offs.

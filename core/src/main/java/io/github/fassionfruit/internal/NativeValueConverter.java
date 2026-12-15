@@ -182,7 +182,7 @@ public final class NativeValueConverter {
         return value;
     }
 
-    private static MemorySegment createCallbackStub(
+    public static MemorySegment createCallbackStub(
             Class<?> type,
             Object callback,
             Arena arena
