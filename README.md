@@ -17,27 +17,6 @@ With its Gradle plugin, FassionFruit can also automatically build native project
 > [!WARNING]
 > FassionFruit is under active development. APIs and implementation details may change.
 
-## Features
-
-- **Declarative bindings** — Define native functions using Java interfaces and annotations.
-- **Native auto-binding** — Generate static Java methods directly from native function declarations.
-- **Gradle integration** — Configure native projects, run custom build scripts, and package native libraries into your application.
-- **Structure mapping** — Map C-compatible structures and unions to Java interfaces.
-- **Native callbacks** — Interact with Java code through native function pointers, including closeable persistent callback handles.
-- **Pointer and memory ownership** — Use non-owning pointer views, closeable native allocations, and explicit native deallocators.
-- **C ABI types** — Handle fixed-width signed and unsigned integers, pointer-sized values, floating-point values, strings, and raw pointers.
-- **Structure mapping** — Map C-compatible structures and unions, including nested fields and fixed-size arrays, to Java interfaces.
-- **Pointer and memory ownership** — Distinguish non-owning pointer views from owned allocations and native resources with explicit deallocators.
-- **Unsigned ABI helpers** — Convert unsigned 8/16/32/64-bit integer values to Java-friendly numeric types with range validation.
-- **Callback safety** — Use call-scoped callbacks or persistent callback handles; persistent handles capture callback exceptions for inspection on the Java caller thread.
-- **Pure Java implementation** — Built on the standard Java FFM API without JNI.
-
-Rust projects are built directly through Cargo by the Gradle plugin. FassionFruit extracts Rust `extern "C"` functions and `#[repr(C)]` types from source itself, so Rust crates do not need a FassionFruit-specific `build.rs` or generated metadata code.
-
-Use `FFM.callback(type, implementation)` to create a persistent callback handle backed by a shared arena. Close it only after native code can no longer invoke the callback. Use `FFM.allocate(...)` for explicitly owned native memory and `FFM.own(pointer, deallocator)` when taking ownership of memory allocated by a native library. `NativePointerValue` provides a non-owning pointer view, while `NativeUnsigned` provides checked unsigned integer conversions.
-
-Callbacks passed directly as `@NativeCallback` parameters are scoped to that native call. For APIs that retain a callback pointer, create one with `FFM.callback(..., arena)` and pass the returned `MemorySegment` to a pointer parameter. Keep the arena alive for as long as native code may call it; use a shared arena when callbacks can arrive from other threads.
-
 ## Why FassionFruit?
 
 Java provides multiple approaches to native interoperability, each with different trade-offs.
