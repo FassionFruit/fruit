@@ -9,10 +9,12 @@ import io.github.fassionfruit.annotation.structure.NativeField;
 import java.lang.foreign.*;
 import java.lang.foreign.MemoryLayout.PathElement;
 import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.lang.invoke.VarHandle;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.lang.reflect.Parameter;
 import java.lang.reflect.Proxy;
 import java.nio.file.Path;
@@ -86,7 +88,9 @@ public final class NativeLoader {
             this.lookup = lookup;
 
             for (Method method : type.getMethods()) {
-                if (method.isAnnotationPresent(NativeField.class)) {
+                if (Modifier.isStatic(method.getModifiers())
+                        || method.isDefault()
+                        || method.isAnnotationPresent(NativeField.class)) {
                     continue;
                 }
 
@@ -110,6 +114,18 @@ public final class NativeLoader {
                     case "equals" -> proxy == (args == null ? null : args[0]);
                     default -> null;
                 };
+            }
+
+            if (method.isDefault()) {
+                return MethodHandles.privateLookupIn(
+                        method.getDeclaringClass(),
+                        MethodHandles.lookup()
+                ).unreflectSpecial(
+                        method,
+                        method.getDeclaringClass()
+                ).bindTo(proxy).invokeWithArguments(
+                        args == null ? EMPTY_ARGUMENTS : args
+                );
             }
 
             InvocationPlan plan = plans.get(method);

@@ -1,10 +1,12 @@
 package io.github.fassionfruit;
 
+import io.github.fassionfruit.annotation.NativeCallback;
 import io.github.fassionfruit.annotation.NativeLibrary;
 import io.github.fassionfruit.annotation.structure.JvmStructure;
 import io.github.fassionfruit.annotation.structure.NativeStructure;
 import io.github.fassionfruit.annotation.structure.NativeUnion;
 import io.github.fassionfruit.internal.NativeLoader;
+import io.github.fassionfruit.internal.NativeValueConverter;
 import io.github.fassionfruit.jvm.JvmStructureHandler;
 import io.github.fassionfruit.structure.NativeStructureHandler;
 import io.github.fassionfruit.structure.NativeStructureLayout;
@@ -33,6 +35,47 @@ public final class FFM {
         }
 
         return NativeLoader.load(type, annotation.value());
+    }
+
+    /**
+     * Creates a native-callable callback whose lifetime is controlled by the supplied arena.
+     *
+     * <p>Use the returned segment with a {@link MemorySegment} binding parameter when
+     * native code retains the callback after the current downcall returns. Keep the
+     * arena alive until native code no longer uses the callback.</p>
+     */
+    public static <T> MemorySegment callback(
+            Class<T> type,
+            T implementation,
+            Arena arena
+    ) {
+        if (!type.isInterface()) {
+            throw new IllegalArgumentException(
+                    type.getName() + " must be an interface"
+            );
+        }
+
+        if (!type.isAnnotationPresent(NativeCallback.class)) {
+            throw new IllegalArgumentException(
+                    type.getName() + " is missing @NativeCallback"
+            );
+        }
+
+        if (!type.isInstance(implementation)) {
+            throw new IllegalArgumentException(
+                    "Implementation must implement " + type.getName()
+            );
+        }
+
+        if (arena == null) {
+            throw new IllegalArgumentException("Arena cannot be null");
+        }
+
+        return NativeValueConverter.createCallbackStub(
+                type,
+                implementation,
+                arena
+        );
     }
 
     /** Returns the errno captured by the most recent native call on this thread. */

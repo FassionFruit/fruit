@@ -182,7 +182,7 @@ public final class NativeValueConverter {
         return value;
     }
 
-    private static MemorySegment createCallbackStub(
+    public static MemorySegment createCallbackStub(
             Class<?> type,
             Object callback,
             Arena arena
@@ -196,7 +196,7 @@ public final class NativeValueConverter {
                 INVOKE_CALLBACK,
                 0,
                 callback,
-                plan.method(),
+                plan.invoker(),
                 arena
         );
 
@@ -214,11 +214,24 @@ public final class NativeValueConverter {
         Method method = findCallbackMethod(type);
         FunctionDescriptor descriptor = NativeTypeMapper.createDescriptor(method);
 
-        return new CallbackPlan(
-                method,
-                descriptor,
-                toMethodType(descriptor)
-        );
+        try {
+            MethodHandle invoker = MethodHandles.privateLookupIn(
+                    method.getDeclaringClass(),
+                    MethodHandles.lookup()
+            ).unreflect(method);
+
+            return new CallbackPlan(
+                    method,
+                    invoker,
+                    descriptor,
+                    toMethodType(descriptor)
+            );
+        } catch (IllegalAccessException exception) {
+            throw new IllegalArgumentException(
+                    "Cannot access native callback method: " + method,
+                    exception
+            );
+        }
     }
 
     private static MethodHandle createCallbackInvoker() {
@@ -229,7 +242,7 @@ public final class NativeValueConverter {
                     MethodType.methodType(
                             Object.class,
                             Object.class,
-                            Method.class,
+                            MethodHandle.class,
                             Arena.class,
                             Object[].class
                     )
@@ -306,30 +319,26 @@ public final class NativeValueConverter {
 
     private static Object invokeCallback(
             Object callback,
-            Method method,
+            MethodHandle callbackInvoker,
             Arena arena,
             Object[] nativeArguments
     ) throws Throwable {
-        Class<?>[] parameterTypes = method.getParameterTypes();
-        Object[] arguments = new Object[parameterTypes.length];
+        Class<?>[] parameterTypes = callbackInvoker.type().parameterArray();
+        Object[] arguments = new Object[parameterTypes.length - 1];
 
-        for (int i = 0; i < parameterTypes.length; i++) {
+        for (int i = 0; i < arguments.length; i++) {
             arguments[i] = fromNative(
-                    parameterTypes[i],
+                    parameterTypes[i + 1],
                     nativeArguments[i]
             );
         }
 
-        Object result;
-
-        try {
-            result = method.invoke(callback, arguments);
-        } catch (InvocationTargetException exception) {
-            throw exception.getCause();
-        }
+        Object result = callbackInvoker
+                .bindTo(callback)
+                .invokeWithArguments(arguments);
 
         return toNative(
-                method.getReturnType(),
+                callbackInvoker.type().returnType(),
                 result,
                 arena
         );
@@ -366,6 +375,7 @@ public final class NativeValueConverter {
 
     private record CallbackPlan(
             Method method,
+            MethodHandle invoker,
             FunctionDescriptor descriptor,
             MethodType methodType
     ) {
