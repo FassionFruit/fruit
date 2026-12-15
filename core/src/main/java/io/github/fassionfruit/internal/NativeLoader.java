@@ -57,6 +57,22 @@ public final class NativeLoader {
      * @throws UnsatisfiedLinkError if a declared native symbol cannot be found
      */
     public static <T> T load(Class<T> type, String libraryName) {
+        return load(type, libraryName, Map.of());
+    }
+
+    /**
+     * Loads a native library and creates a proxy using explicit method-to-symbol mappings.
+     * @param <T> the binding interface type
+     * @param type the interface whose methods map to native symbols
+     * @param libraryName the native library name or path
+     * @param symbolOverrides method names mapped to exported native symbol names
+     * @return a proxy implementing {@code type}
+     */
+    public static <T> T load(
+            Class<T> type,
+            String libraryName,
+            Map<String, String> symbolOverrides
+    ) {
         if (!type.isInterface()) {
             throw new IllegalArgumentException(
                     type.getName() + " must be an interface"
@@ -80,7 +96,7 @@ public final class NativeLoader {
             );
         }
 
-        InvocationHandler handler = new NativeInvocationHandler(type, lookup);
+        InvocationHandler handler = new NativeInvocationHandler(type, lookup, Map.copyOf(symbolOverrides));
 
         Object proxy = Proxy.newProxyInstance(
                 type.getClassLoader(),
@@ -96,8 +112,15 @@ public final class NativeLoader {
         private final SymbolLookup lookup;
         private final Map<Method, InvocationPlan> plans = new HashMap<>();
 
-        private NativeInvocationHandler(Class<?> type, SymbolLookup lookup) {
+        private final Map<String, String> symbolOverrides;
+
+        private NativeInvocationHandler(
+                Class<?> type,
+                SymbolLookup lookup,
+                Map<String, String> symbolOverrides
+        ) {
             this.lookup = lookup;
+            this.symbolOverrides = symbolOverrides;
 
             for (Method method : type.getMethods()) {
                 if (Modifier.isStatic(method.getModifiers())
@@ -230,14 +253,16 @@ public final class NativeLoader {
             validateCritical(method);
 
             NativeSymbol annotation = method.getAnnotation(NativeSymbol.class);
+            String symbolName = symbolOverrides.get(method.getName());
 
-            if (annotation == null) {
+            if (symbolName == null && annotation != null) {
+                symbolName = annotation.value();
+            }
+            if (symbolName == null || symbolName.isBlank()) {
                 throw new IllegalStateException(
-                        method.getName() + " is missing @NativeSymbol"
+                        method.getName() + " is missing @NativeSymbol or an explicit symbol mapping"
                 );
             }
-
-            String symbolName = annotation.value();
 
             var symbol = lookup.find(symbolName).orElseThrow(
                     () -> new UnsatisfiedLinkError(

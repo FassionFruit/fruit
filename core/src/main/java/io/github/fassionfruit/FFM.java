@@ -46,6 +46,29 @@ public final class FFM {
     }
 
     /**
+     * Loads a native library with explicit method-to-symbol mappings.
+     *
+     * @param <T> the binding interface type
+     * @param type the native binding interface
+     * @param libraryName the native library name or path
+     * @param symbolOverrides method names mapped to exported native symbol names
+     * @return a proxy that dispatches calls to the configured native symbols
+     */
+    public static <T> T load(
+            Class<T> type,
+            String libraryName,
+            java.util.Map<String, String> symbolOverrides
+    ) {
+        if (!type.isInterface()) {
+            throw new IllegalArgumentException(type.getName() + " must be an interface");
+        }
+        if (libraryName == null || libraryName.isBlank()) {
+            throw new IllegalArgumentException("Library name cannot be blank");
+        }
+        return NativeLoader.load(type, libraryName, symbolOverrides);
+    }
+
+    /**
      * Creates a native-callable callback stub whose lifetime is controlled by {@code arena}.
      * @param <T> the callback interface type
      * @param type the interface annotated with {@link NativeCallback}
