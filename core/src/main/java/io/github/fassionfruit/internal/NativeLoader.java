@@ -38,12 +38,18 @@ public final class NativeLoader {
     private NativeLoader() {
     }
 
-    /** Returns the last errno captured on the current thread. */
+    /** Returns the last errno captured on the current thread. 
+     * @return the lastErrno result
+     */
     public static int lastErrno() {
         return LAST_ERRNO.get();
     }
 
-    /** Loads {@code libraryName} and binds its symbols to {@code type}. */
+    /** Loads {@code libraryName} and binds its symbols to {@code type}. 
+     * @param type the type argument
+     * @param libraryName the libraryName argument
+     * @return the load result
+     */
     public static <T> T load(Class<T> type, String libraryName) {
         if (!type.isInterface()) {
             throw new IllegalArgumentException(
@@ -99,6 +105,13 @@ public final class NativeLoader {
         }
 
         @Override
+        /**
+         * invoke.
+         * @param proxy the proxy argument
+         * @param method the method argument
+         * @param args the args argument
+         * @return the invoke result
+         */
         public Object invoke(
                 Object proxy,
                 Method method,

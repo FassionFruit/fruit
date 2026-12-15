@@ -15,7 +15,10 @@ public final class NativeTypeMapper {
     private NativeTypeMapper() {
     }
 
-    /** Creates a native function descriptor for a Java method. */
+    /** Creates a native function descriptor for a Java method. 
+     * @param method the method argument
+     * @return the createDescriptor result
+     */
     public static FunctionDescriptor createDescriptor(Method method) {
         Class<?> returnType = method.getReturnType();
         if (returnType == io.github.fassionfruit.NativeAllocation.class
@@ -45,7 +48,10 @@ public final class NativeTypeMapper {
         );
     }
 
-    /** Creates a descriptor for a method stored in a JVM vtable. */
+    /** Creates a descriptor for a method stored in a JVM vtable. 
+     * @param method the method argument
+     * @return the createJvmMethodDescriptor result
+     */
     public static FunctionDescriptor createJvmMethodDescriptor(Method method) {
         FunctionDescriptor descriptor = createDescriptor(method);
 
@@ -69,7 +75,10 @@ public final class NativeTypeMapper {
         );
     }
 
-    /** Returns the native value layout for a supported Java type. */
+    /** Returns the native value layout for a supported Java type. 
+     * @param type the type argument
+     * @return the map result
+     */
     public static MemoryLayout map(Class<?> type) {
         if (type.isAnnotationPresent(NativeCallback.class)) {
             return ValueLayout.ADDRESS;

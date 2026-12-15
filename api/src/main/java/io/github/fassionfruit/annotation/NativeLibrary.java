@@ -9,6 +9,10 @@ import java.lang.annotation.Target;
 @Retention(RetentionPolicy.RUNTIME)
 @Target(ElementType.TYPE)
 public @interface NativeLibrary {
-    /** The library name resolved by FassionFruit. */
+    /**
+     * Returns the native library name or path resolved by FassionFruit.
+     *
+     * @return the library name or path
+     */
     String value();
 }

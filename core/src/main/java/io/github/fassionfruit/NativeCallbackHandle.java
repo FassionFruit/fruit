@@ -100,12 +100,18 @@ public final class NativeCallbackHandle<T> implements AutoCloseable {
         throw new IllegalArgumentException("Unsupported callback return type: " + type.getName());
     }
 
+    /**
+     * segment.
+     * @return the segment result
+     */
     public MemorySegment segment() {
         if (closed.get()) throw new IllegalStateException("Native callback has been closed");
         return segment;
     }
 
-    /** Returns the first exception thrown by the callback, if any. */
+    /** Returns the first exception thrown by the callback, if any. 
+     * @return the failure result
+     */
     public Optional<Throwable> failure() {
         return Optional.ofNullable(failure.get());
     }
@@ -118,9 +124,17 @@ public final class NativeCallbackHandle<T> implements AutoCloseable {
         }
     }
 
+    /**
+     * isClosed.
+     * @return the isClosed result
+     */
     public boolean isClosed() { return closed.get(); }
 
     @Override
+    /**
+     * close.
+
+     */
     public void close() {
         if (closed.compareAndSet(false, true)) arena.close();
     }

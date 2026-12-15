@@ -35,7 +35,12 @@ public final class NativeValueConverter {
     private NativeValueConverter() {
     }
 
-    /** Converts a Java value to the carrier expected by a native call. */
+    /** Converts a Java value to the carrier expected by a native call. 
+     * @param type the type argument
+     * @param value the value argument
+     * @param arena the arena argument
+     * @return the toNative result
+     */
     public static Object toNative(Class<?> type, Object value, Arena arena) {
         if (value == null) {
             if (type == String.class
@@ -112,6 +117,13 @@ public final class NativeValueConverter {
         return value;
     }
 
+    /**
+     * toNative.
+     * @param parameter the parameter argument
+     * @param value the value argument
+     * @param arena the arena argument
+     * @return the toNative result
+     */
     public static Object toNative(
             Parameter parameter,
             Object value,
@@ -137,7 +149,11 @@ public final class NativeValueConverter {
         );
     }
 
-    /** Converts a native carrier value to the declared Java type. */
+    /** Converts a native carrier value to the declared Java type. 
+     * @param type the type argument
+     * @param value the value argument
+     * @return the fromNative result
+     */
     public static Object fromNative(Class<?> type, Object value) {
         if (type == void.class) return null;
 
@@ -200,6 +216,13 @@ public final class NativeValueConverter {
         return value;
     }
 
+    /**
+     * createCallbackStub.
+     * @param type the type argument
+     * @param callback the callback argument
+     * @param arena the arena argument
+     * @return the createCallbackStub result
+     */
     public static MemorySegment createCallbackStub(
             Class<?> type,
             Object callback,

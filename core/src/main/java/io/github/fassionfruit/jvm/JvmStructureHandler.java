@@ -26,7 +26,12 @@ public final class JvmStructureHandler {
     private JvmStructureHandler() {
     }
 
-    /** Allocates and populates a vtable structure in the supplied arena. */
+    /** Allocates and populates a vtable structure in the supplied arena. 
+     * @param type the type argument
+     * @param implementation the implementation argument
+     * @param arena the arena argument
+     * @return the export result
+     */
     public static <T> MemorySegment export(
             Class<T> type,
             T implementation,

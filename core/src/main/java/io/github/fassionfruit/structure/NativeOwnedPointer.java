@@ -17,14 +17,26 @@ public final class NativeOwnedPointer implements AutoCloseable {
         this.deallocator = Objects.requireNonNull(deallocator, "deallocator");
     }
 
+    /**
+     * segment.
+     * @return the segment result
+     */
     public MemorySegment segment() {
         if (closed.get()) throw new IllegalStateException("Native pointer has already been released");
         return segment;
     }
 
+    /**
+     * isClosed.
+     * @return the isClosed result
+     */
     public boolean isClosed() { return closed.get(); }
 
     @Override
+    /**
+     * close.
+
+     */
     public void close() {
         if (closed.compareAndSet(false, true)) deallocator.accept(segment);
     }

@@ -9,6 +9,10 @@ import java.lang.annotation.Target;
 @Retention(RetentionPolicy.RUNTIME)
 @Target(ElementType.METHOD)
 public @interface JvmMethod {
-    /** The zero-based vtable slot order. */
+    /**
+     * Returns the zero-based slot index in the exported vtable.
+     *
+     * @return the vtable slot index, or {@code -1} when unspecified
+     */
     int order() default -1;
 }

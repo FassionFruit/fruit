@@ -27,12 +27,17 @@ public final class NativeArray<T> {
         this.stride = stride;
     }
 
-    /** Returns the number of elements in this native array. */
+    /** Returns the number of elements in this native array. 
+     * @return the length result
+     */
     public int length() {
         return length;
     }
 
-    /** Reads the element at {@code index}. */
+    /** Reads the element at {@code index}. 
+     * @param index the index argument
+     * @return the get result
+     */
     public T get(int index) {
         checkIndex(index);
 
@@ -80,7 +85,10 @@ public final class NativeArray<T> {
         return componentType.cast(value);
     }
 
-    /** Writes {@code value} to the element at {@code index}. */
+    /** Writes {@code value} to the element at {@code index}. 
+     * @param index the index argument
+     * @param value the value argument
+     */
     public void set(int index, T value) {
         checkIndex(index);
 

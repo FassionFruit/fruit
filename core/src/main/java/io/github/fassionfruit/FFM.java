@@ -19,7 +19,10 @@ public final class FFM {
     private FFM() {
     }
 
-    /** Loads the native library declared by {@link NativeLibrary}. */
+    /** Loads the native library declared by {@link NativeLibrary}. 
+     * @param type the type argument
+     * @return the load result
+     */
     public static <T> T load(Class<T> type) {
         if (!type.isInterface()) {
             throw new IllegalArgumentException(
@@ -44,6 +47,11 @@ public final class FFM {
      * <p>Use the returned segment with a {@link MemorySegment} binding parameter when
      * native code retains the callback after the current downcall returns. Keep the
      * arena alive until native code no longer uses the callback.</p>
+     
+     * @param type the type argument
+     * @param implementation the implementation argument
+     * @param arena the arena argument
+     * @return the callback result
      */
     public static <T> MemorySegment callback(
             Class<T> type,
@@ -79,7 +87,11 @@ public final class FFM {
         );
     }
 
-    /** Creates a persistent callback backed by a shared arena. */
+    /** Creates a persistent callback backed by a shared arena. 
+     * @param type the type argument
+     * @param implementation the implementation argument
+     * @return the callback result
+     */
     public static <T> NativeCallbackHandle<T> callback(Class<T> type, T implementation) {
         if (!type.isInterface()) throw new IllegalArgumentException(type.getName() + " must be an interface");
         if (!type.isAnnotationPresent(NativeCallback.class)) throw new IllegalArgumentException(type.getName() + " is missing @NativeCallback");
@@ -87,27 +99,44 @@ public final class FFM {
         return new NativeCallbackHandle<>(type, implementation);
     }
 
-    /** Allocates native memory owned by a closeable shared arena. */
+    /** Allocates native memory owned by a closeable shared arena. 
+     * @param byteSize the byteSize argument
+     * @return the allocate result
+     */
     public static NativeAllocation allocate(long byteSize) {
         return allocate(byteSize, 1);
     }
 
-    /** Allocates aligned native memory owned by a closeable shared arena. */
+    /** Allocates aligned native memory owned by a closeable shared arena. 
+     * @param byteSize the byteSize argument
+     * @param byteAlignment the byteAlignment argument
+     * @return the allocate result
+     */
     public static NativeAllocation allocate(long byteSize, long byteAlignment) {
         return new NativeAllocation(byteSize, byteAlignment);
     }
 
-    /** Takes ownership of a native pointer and releases it with the supplied deallocator. */
+    /** Takes ownership of a native pointer and releases it with the supplied deallocator. 
+     * @param pointer the pointer argument
+     * @param deallocator the deallocator argument
+     * @return the own result
+     */
     public static NativeOwnedPointer own(MemorySegment pointer, java.util.function.Consumer<MemorySegment> deallocator) {
         return new NativeOwnedPointer(pointer, deallocator);
     }
 
-    /** Returns the errno captured by the most recent native call on this thread. */
+    /** Returns the errno captured by the most recent native call on this thread. 
+     * @return the lastErrno result
+     */
     public static int lastErrno() {
         return NativeLoader.lastErrno();
     }
 
-    /** Allocates a native structure or union in the supplied arena. */
+    /** Allocates a native structure or union in the supplied arena. 
+     * @param type the type argument
+     * @param arena the arena argument
+     * @return the allocateStructure result
+     */
     public static <T> T allocateStructure(Class<T> type, Arena arena) {
         if (!type.isInterface()) {
             throw new IllegalArgumentException(
@@ -129,7 +158,12 @@ public final class FFM {
         return NativeStructureHandler.create(type, segment, arena);
     }
 
-    /** Exports an implementation as a native-callable JVM structure. */
+    /** Exports an implementation as a native-callable JVM structure. 
+     * @param type the type argument
+     * @param implementation the implementation argument
+     * @param arena the arena argument
+     * @return the export result
+     */
     public static <T> MemorySegment export(
             Class<T> type,
             T implementation,

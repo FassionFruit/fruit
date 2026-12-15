@@ -9,5 +9,10 @@ import java.lang.annotation.Target;
 @Retention(RetentionPolicy.RUNTIME)
 @Target(ElementType.TYPE)
 public @interface NativeStructure {
+    /**
+     * Indicates whether the structure uses byte packing without field padding.
+     *
+     * @return {@code true} for a packed structure; {@code false} for the platform ABI alignment
+     */
     boolean packed() default false;
 }

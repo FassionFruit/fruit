@@ -14,12 +14,19 @@ public final class NativeLibraryResolver {
     private NativeLibraryResolver() {
     }
 
-    /** Resolves a library name to an existing native library path. */
+    /** Resolves a library name to an existing native library path. 
+     * @param libraryName the libraryName argument
+     * @return the resolve result
+     */
     public static Path resolve(String libraryName) {
         return resolve(libraryName, NativeLibraryResolver.class.getClassLoader());
     }
 
-    /** Resolves a native library from the filesystem or a classpath resource. */
+    /** Resolves a native library from the filesystem or a classpath resource. 
+     * @param libraryName the libraryName argument
+     * @param classLoader the classLoader argument
+     * @return the resolve result
+     */
     public static Path resolve(String libraryName, ClassLoader classLoader) {
         if (libraryName == null || libraryName.isBlank()) {
             throw new IllegalArgumentException("Library name cannot be empty");

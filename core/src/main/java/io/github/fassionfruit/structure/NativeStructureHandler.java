@@ -73,12 +73,21 @@ public final class NativeStructureHandler implements InvocationHandler {
         }
     }
 
-    /** Creates a proxy over an existing native structure or union segment. */
+    /** Creates a proxy over an existing native structure or union segment. 
+     * @param type the type argument
+     * @param segment the segment argument
+     * @return the create result
+     */
     public static <T> T create(Class<T> type, MemorySegment segment) {
         return create(type, segment, Arena.ofAuto());
     }
 
-    /** Creates a proxy and uses the supplied arena for string field storage. */
+    /** Creates a proxy and uses the supplied arena for string field storage. 
+     * @param type the type argument
+     * @param segment the segment argument
+     * @param stringArena the stringArena argument
+     * @return the create result
+     */
     public static <T> T create(
             Class<T> type,
             MemorySegment segment,
@@ -104,7 +113,10 @@ public final class NativeStructureHandler implements InvocationHandler {
         ));
     }
 
-    /** Returns the native segment backing a structure or union proxy. */
+    /** Returns the native segment backing a structure or union proxy. 
+     * @param proxy the proxy argument
+     * @return the getSegment result
+     */
     public static MemorySegment getSegment(Object proxy) {
         if (proxy == null || !Proxy.isProxyClass(proxy.getClass())) {
             throw new IllegalArgumentException(
@@ -122,6 +134,13 @@ public final class NativeStructureHandler implements InvocationHandler {
     }
 
     @Override
+    /**
+     * invoke.
+     * @param proxy the proxy argument
+     * @param method the method argument
+     * @param args the args argument
+     * @return the invoke result
+     */
     public Object invoke(Object proxy, Method method, Object[] args) {
         if (method.getDeclaringClass() == Object.class) {
             return switch (method.getName()) {

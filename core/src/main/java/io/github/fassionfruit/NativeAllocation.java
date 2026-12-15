@@ -28,13 +28,26 @@ public final class NativeAllocation implements AutoCloseable {
         }
     }
 
+    /**
+     * segment.
+     * @return the segment result
+     */
     public MemorySegment segment() {
         ensureOpen();
         return segment;
     }
 
+    /**
+     * byteSize.
+     * @return the byteSize result
+     */
     public long byteSize() { return segment.byteSize(); }
 
+    /**
+     * structure.
+     * @param type the type argument
+     * @return the structure result
+     */
     public <T> T structure(Class<T> type) {
         ensureOpen();
         if (!type.isAnnotationPresent(NativeStructure.class) && !type.isAnnotationPresent(NativeUnion.class)) {
@@ -50,6 +63,10 @@ public final class NativeAllocation implements AutoCloseable {
     }
 
     @Override
+    /**
+     * close.
+
+     */
     public void close() {
         if (closed.compareAndSet(false, true)) arena.close();
     }

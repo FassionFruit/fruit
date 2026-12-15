@@ -25,7 +25,10 @@ public final class NativeStructureLayout {
     private NativeStructureLayout() {
     }
 
-    /** Creates the ABI layout for a native structure or union interface. */
+    /** Creates the ABI layout for a native structure or union interface. 
+     * @param type the type argument
+     * @return the create result
+     */
     public static GroupLayout create(Class<?> type) {
         if (!type.isInterface()) {
             throw new IllegalArgumentException(
@@ -192,21 +195,32 @@ public final class NativeStructureLayout {
         ).withByteAlignment(maxAlignment);
     }
 
-    /** Returns the byte offset of a named structure or union member. */
+    /** Returns the byte offset of a named structure or union member. 
+     * @param type the type argument
+     * @param fieldName the fieldName argument
+     * @return the offset result
+     */
     public static long offset(Class<?> type, String fieldName) {
         return create(type).byteOffset(
                 PathElement.groupElement(fieldName)
         );
     }
 
-    /** Returns the layout of a named structure or union member. */
+    /** Returns the layout of a named structure or union member. 
+     * @param type the type argument
+     * @param fieldName the fieldName argument
+     * @return the fieldLayout result
+     */
     public static MemoryLayout fieldLayout(Class<?> type, String fieldName) {
         return create(type).select(
                 PathElement.groupElement(fieldName)
         );
     }
 
-    /** Maps a Java field type to its inline native memory layout. */
+    /** Maps a Java field type to its inline native memory layout. 
+     * @param type the type argument
+     * @return the map result
+     */
     public static MemoryLayout map(Class<?> type) {
         if (type.isAnnotationPresent(NativeCallback.class)) {
             throw new IllegalArgumentException(

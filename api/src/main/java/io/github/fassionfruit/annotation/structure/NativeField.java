@@ -9,12 +9,24 @@ import java.lang.annotation.Target;
 @Retention(RetentionPolicy.RUNTIME)
 @Target(ElementType.METHOD)
 public @interface NativeField {
-    /** The native field name. */
+    /**
+     * Returns the name of the corresponding native field.
+     *
+     * @return the native field name
+     */
     String value();
 
-    /** The zero-based field order used to construct the layout. */
+    /**
+     * Returns the zero-based position of this field in the native layout.
+     *
+     * @return the field position
+     */
     int order();
 
-    /** The fixed element count for a {@code NativeArray} field. */
+    /**
+     * Returns the fixed number of elements for a {@code NativeArray} field.
+     *
+     * @return the array element count, or {@code 0} when this is not an array field
+     */
     int length() default 0;
 }

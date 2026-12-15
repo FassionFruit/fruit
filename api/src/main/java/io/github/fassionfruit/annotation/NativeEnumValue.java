@@ -9,6 +9,10 @@ import java.lang.annotation.Target;
 @Retention(RetentionPolicy.RUNTIME)
 @Target(ElementType.FIELD)
 public @interface NativeEnumValue {
-    /** The native integer representation. */
+    /**
+     * Returns the integer representation used by the native enum.
+     *
+     * @return the native integer value
+     */
     int value();
 }
