@@ -26,7 +26,7 @@ Apply the plugin in your `build.gradle.kts`:
 ```kotlin
 plugins {
     java
-    id("io.github.fassionfruit") version "0.5.0"
+    id("io.github.fassionfruit") version "0.6.0"
 }
 ```
 
@@ -61,7 +61,7 @@ import io.github.fassionfruit.gradle.NativeBuildSystem
 
 plugins {
     java
-    id("io.github.fassionfruit") version "0.4.0"
+    id("io.github.fassionfruit") version "0.6.0"
 }
 
 fassionfruit {
