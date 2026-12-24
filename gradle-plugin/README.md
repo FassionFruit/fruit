@@ -77,7 +77,7 @@ Apply the plugin in your `build.gradle.kts`:
 ```kotlin
 plugins {
     java
-    id("io.github.fassionfruit") version "0.6.1"
+    id("io.github.fassionfruit") version "version"
 }
 ```
 
