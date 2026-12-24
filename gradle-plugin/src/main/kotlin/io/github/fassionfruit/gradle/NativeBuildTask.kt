@@ -631,6 +631,24 @@ abstract class NativeBuildTask @Inject constructor(
         env["CARGO_TARGET_DIR"] = cargoTargetDirectory.absolutePath
         env["FASSIONFRUIT_METADATA_DIR"] = output.absolutePath
 
+        if (buildSystem.get() == NativeBuildSystem.CARGO &&
+            activeNativeTarget == Platforms.WINDOWS_X86_64 &&
+            System.getProperty("os.name").contains("linux", ignoreCase = true)
+        ) {
+            val linkerKey = "CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER"
+            if (env[linkerKey].isNullOrBlank() && System.getenv(linkerKey).isNullOrBlank()) {
+                val linker = "x86_64-w64-mingw32-gcc"
+                if (!executableOnPath(linker)) {
+                    throw GradleException(
+                        "Windows x86_64 cross-compilation requires $linker. " +
+                            "Install MinGW-w64 and the Rust target x86_64-pc-windows-gnu, " +
+                            "or configure $linkerKey explicitly."
+                    )
+                }
+                env[linkerKey] = linker
+            }
+        }
+
         val selectedProfile = profile.get().lowercase()
         val executable = if (buildSystem.get() == NativeBuildSystem.CROSS) "cross" else "cargo"
         if (executable == "cross" && !executableOnPath(executable)) {
