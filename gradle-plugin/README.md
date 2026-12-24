@@ -19,6 +19,57 @@ It automates native library builds and packages the resulting binaries into your
 - JDK 25 or later
 - A supported native build tool (depending on your project)
 
+## Cross-compilation requirements
+
+When building native libraries for multiple platforms, install the Rust targets and toolchains required by each target. The following instructions apply to Cargo/Rust projects.
+
+### Linux host: Linux and Windows x64
+
+To build both Linux `.so` and Windows `.dll` files on Linux, install MinGW-w64 and the Windows GNU Rust target.
+
+Arch Linux:
+
+```bash
+sudo pacman -S mingw-w64-gcc
+rustup target add x86_64-pc-windows-gnu
+```
+
+Ubuntu / Debian:
+
+```bash
+sudo apt install gcc-mingw-w64-x86-64
+rustup target add x86_64-pc-windows-gnu
+```
+
+The plugin automatically configures `x86_64-w64-mingw32-gcc` as the Cargo linker on Linux for `WINDOWS_X86_64` when no linker override is provided. If the project uses additional native dependencies, their Windows-compatible toolchains and libraries may also be required.
+
+```kotlin
+import io.github.fassionfruit.gradle.Platforms
+
+fassionfruit {
+    native {
+        build {
+            crossPlatform(
+                Platforms.LINUX_X86_64,
+                Platforms.WINDOWS_X86_64
+            )
+        }
+    }
+}
+```
+
+Run `./gradlew build` to build and package both targets. The resulting JAR contains binaries under `native/linux-x86_64/` and `native/windows-x86_64/` within `META-INF/fassionfruit/`.
+
+### Windows host
+
+Install Rust and Cargo with the toolchain matching your target. For the Windows x64 GNU target, install a compatible MinGW-w64 toolchain and add its `bin` directory to `PATH`, then run:
+
+```powershell
+rustup target add x86_64-pc-windows-gnu
+```
+
+For Linux targets from Windows, use WSL with the Linux toolchain or configure a suitable cross-compilation toolchain. Installing a Rust target alone does not provide the required linker or system libraries.
+
 ## Installation
 
 Apply the plugin in your `build.gradle.kts`:
