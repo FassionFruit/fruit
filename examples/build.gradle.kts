@@ -36,6 +36,7 @@ fassionfruit {
 
             crossPlatform(
                 Platforms.LINUX_X86_64,
+                Platforms.WINDOWS_X86_64
             )
         }
     }
