@@ -1,15 +1,14 @@
 package io.github.fassionfruit.structure;
 
-import io.github.fassionfruit.annotation.NativeEnumValue;
 import io.github.fassionfruit.annotation.NativePointer;
 import io.github.fassionfruit.annotation.structure.NativeField;
 import io.github.fassionfruit.annotation.structure.NativeStructure;
 import io.github.fassionfruit.annotation.structure.NativeUnion;
+import io.github.fassionfruit.internal.NativeEnums;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
-import java.lang.reflect.Field;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.ParameterizedType;
@@ -22,10 +21,17 @@ public final class NativeStructureHandler implements InvocationHandler {
 
     private static final long MAX_STRING_BYTES = 1024 * 1024;
 
+    private static final ClassValue<Map<Method, FieldInfo>> FIELDS = new ClassValue<>() {
+        @Override
+        protected Map<Method, FieldInfo> computeValue(Class<?> type) {
+            return createFields(type);
+        }
+    };
+
     private final Class<?> type;
     private final MemorySegment segment;
     private final Arena stringArena;
-    private final Map<Method, FieldInfo> fields = new HashMap<>();
+    private final Map<Method, FieldInfo> fields;
 
     /**
      * Creates an invocation handler for an annotated structure or union interface.
@@ -53,37 +59,7 @@ public final class NativeStructureHandler implements InvocationHandler {
         this.segment = segment;
         this.stringArena = stringArena;
 
-        for (Method method : type.getMethods()) {
-            NativeField annotation = method.getAnnotation(NativeField.class);
-
-            if (annotation == null) {
-                continue;
-            }
-
-            Class<?> fieldType = method.getParameterCount() == 0
-                    ? method.getReturnType()
-                    : method.getParameterTypes()[0];
-
-            Class<?> elementType = null;
-
-            if (fieldType == NativeArray.class) {
-                ParameterizedType parameterized =
-                        (ParameterizedType) method.getGenericReturnType();
-
-                elementType = (Class<?>) parameterized.getActualTypeArguments()[0];
-            }
-
-            fields.put(method, new FieldInfo(
-                    annotation.value(),
-                    NativeStructureLayout.offset(type, annotation.value()),
-                    fieldType,
-                    elementType,
-                    annotation.length(),
-                    !method.isAnnotationPresent(NativePointer.class)
-                            || method.getAnnotation(NativePointer.class).nullable(),
-                    method.getParameterCount() == 1
-            ));
-        }
+        this.fields = FIELDS.get(type);
     }
 
     /**
@@ -189,6 +165,44 @@ public final class NativeStructureHandler implements InvocationHandler {
         return read(field);
     }
 
+    private static Map<Method, FieldInfo> createFields(Class<?> type) {
+        Map<Method, FieldInfo> fields = new HashMap<>();
+
+        for (Method method : type.getMethods()) {
+            NativeField annotation = method.getAnnotation(NativeField.class);
+
+            if (annotation == null) {
+                continue;
+            }
+
+            Class<?> fieldType = method.getParameterCount() == 0
+                    ? method.getReturnType()
+                    : method.getParameterTypes()[0];
+
+            Class<?> elementType = null;
+
+            if (fieldType == NativeArray.class) {
+                ParameterizedType parameterized =
+                        (ParameterizedType) method.getGenericReturnType();
+
+                elementType = (Class<?>) parameterized.getActualTypeArguments()[0];
+            }
+
+            fields.put(method, new FieldInfo(
+                    annotation.value(),
+                    NativeStructureLayout.offset(type, annotation.value()),
+                    fieldType,
+                    elementType,
+                    annotation.length(),
+                    !method.isAnnotationPresent(NativePointer.class)
+                            || method.getAnnotation(NativePointer.class).nullable(),
+                    method.getParameterCount() == 1
+            ));
+        }
+
+        return Map.copyOf(fields);
+    }
+
     private void write(FieldInfo field, Object value) {
         Class<?> fieldType = field.type();
         long offset = field.offset();
@@ -198,7 +212,7 @@ public final class NativeStructureHandler implements InvocationHandler {
                     ? MemorySegment.NULL
                     : stringArena.allocateFrom((String) value);
 
-            segment.set(ValueLayout.ADDRESS, offset, pointer);
+            segment.set(ValueLayout.ADDRESS_UNALIGNED, offset, pointer);
             return;
         }
 
@@ -221,7 +235,7 @@ public final class NativeStructureHandler implements InvocationHandler {
                 pointer = (MemorySegment) value;
             }
 
-            segment.set(ValueLayout.ADDRESS, offset, pointer);
+            segment.set(ValueLayout.ADDRESS_UNALIGNED, offset, pointer);
             return;
         }
 
@@ -249,42 +263,42 @@ public final class NativeStructureHandler implements InvocationHandler {
         }
 
         if (fieldType == short.class || fieldType == Short.class) {
-            segment.set(ValueLayout.JAVA_SHORT, offset, ((Number) value).shortValue());
+            segment.set(ValueLayout.JAVA_SHORT_UNALIGNED, offset, ((Number) value).shortValue());
             return;
         }
 
         if (fieldType == char.class || fieldType == Character.class) {
-            segment.set(ValueLayout.JAVA_SHORT, offset, (short) ((Character) value).charValue());
+            segment.set(ValueLayout.JAVA_SHORT_UNALIGNED, offset, (short) ((Character) value).charValue());
             return;
         }
 
         if (fieldType == int.class || fieldType == Integer.class) {
-            segment.set(ValueLayout.JAVA_INT, offset, ((Number) value).intValue());
+            segment.set(ValueLayout.JAVA_INT_UNALIGNED, offset, ((Number) value).intValue());
             return;
         }
 
         if (fieldType == boolean.class || fieldType == Boolean.class) {
-            segment.set(ValueLayout.JAVA_INT, offset, (Boolean) value ? 1 : 0);
+            segment.set(ValueLayout.JAVA_INT_UNALIGNED, offset, (Boolean) value ? 1 : 0);
             return;
         }
 
         if (fieldType == long.class || fieldType == Long.class) {
-            segment.set(ValueLayout.JAVA_LONG, offset, ((Number) value).longValue());
+            segment.set(ValueLayout.JAVA_LONG_UNALIGNED, offset, ((Number) value).longValue());
             return;
         }
 
         if (fieldType == float.class || fieldType == Float.class) {
-            segment.set(ValueLayout.JAVA_FLOAT, offset, ((Number) value).floatValue());
+            segment.set(ValueLayout.JAVA_FLOAT_UNALIGNED, offset, ((Number) value).floatValue());
             return;
         }
 
         if (fieldType == double.class || fieldType == Double.class) {
-            segment.set(ValueLayout.JAVA_DOUBLE, offset, ((Number) value).doubleValue());
+            segment.set(ValueLayout.JAVA_DOUBLE_UNALIGNED, offset, ((Number) value).doubleValue());
             return;
         }
 
         if (fieldType.isEnum()) {
-            segment.set(ValueLayout.JAVA_INT, offset, getEnumValue((Enum<?>) value));
+            segment.set(ValueLayout.JAVA_INT_UNALIGNED, offset, NativeEnums.toNative((Enum<?>) value));
             return;
         }
 
@@ -298,7 +312,7 @@ public final class NativeStructureHandler implements InvocationHandler {
         long offset = field.offset();
 
         if (fieldType == String.class) {
-            MemorySegment pointer = segment.get(ValueLayout.ADDRESS, offset);
+            MemorySegment pointer = segment.get(ValueLayout.ADDRESS_UNALIGNED, offset);
 
             if (pointer.address() == 0) {
                 return null;
@@ -308,11 +322,11 @@ public final class NativeStructureHandler implements InvocationHandler {
         }
 
         if (fieldType == MemorySegment.class) {
-            return segment.get(ValueLayout.ADDRESS, offset);
+            return segment.get(ValueLayout.ADDRESS_UNALIGNED, offset);
         }
 
         if (fieldType == NativePointerValue.class) {
-            return NativePointerValue.of(segment.get(ValueLayout.ADDRESS, offset));
+            return NativePointerValue.of(segment.get(ValueLayout.ADDRESS_UNALIGNED, offset));
         }
 
         if (fieldType == NativeArray.class) {
@@ -329,7 +343,8 @@ public final class NativeStructureHandler implements InvocationHandler {
                     field.elementType(),
                     arraySegment,
                     field.length(),
-                    stride
+                    stride,
+                    stringArena
             );
         }
 
@@ -339,7 +354,8 @@ public final class NativeStructureHandler implements InvocationHandler {
 
             return create(
                     fieldType,
-                    segment.asSlice(offset, size)
+                    segment.asSlice(offset, size),
+                    stringArena
             );
         }
 
@@ -347,65 +363,34 @@ public final class NativeStructureHandler implements InvocationHandler {
             return segment.get(ValueLayout.JAVA_BYTE, offset);
         }
         if (fieldType == short.class || fieldType == Short.class) {
-            return segment.get(ValueLayout.JAVA_SHORT, offset);
+            return segment.get(ValueLayout.JAVA_SHORT_UNALIGNED, offset);
         }
         if (fieldType == char.class || fieldType == Character.class) {
-            return (char) segment.get(ValueLayout.JAVA_SHORT, offset);
+            return (char) segment.get(ValueLayout.JAVA_SHORT_UNALIGNED, offset);
         }
         if (fieldType == int.class || fieldType == Integer.class) {
-            return segment.get(ValueLayout.JAVA_INT, offset);
+            return segment.get(ValueLayout.JAVA_INT_UNALIGNED, offset);
         }
         if (fieldType == boolean.class || fieldType == Boolean.class) {
-            return segment.get(ValueLayout.JAVA_INT, offset) != 0;
+            return segment.get(ValueLayout.JAVA_INT_UNALIGNED, offset) != 0;
         }
         if (fieldType == long.class || fieldType == Long.class) {
-            return segment.get(ValueLayout.JAVA_LONG, offset);
+            return segment.get(ValueLayout.JAVA_LONG_UNALIGNED, offset);
         }
         if (fieldType == float.class || fieldType == Float.class) {
-            return segment.get(ValueLayout.JAVA_FLOAT, offset);
+            return segment.get(ValueLayout.JAVA_FLOAT_UNALIGNED, offset);
         }
         if (fieldType == double.class || fieldType == Double.class) {
-            return segment.get(ValueLayout.JAVA_DOUBLE, offset);
+            return segment.get(ValueLayout.JAVA_DOUBLE_UNALIGNED, offset);
         }
 
         if (fieldType.isEnum()) {
-            int value = segment.get(ValueLayout.JAVA_INT, offset);
-            return getEnumConstant(fieldType, value);
+            int value = segment.get(ValueLayout.JAVA_INT_UNALIGNED, offset);
+            return NativeEnums.fromNative(fieldType, value);
         }
 
         throw new IllegalArgumentException(
                 "Unsupported structure field type: " + fieldType.getName()
-        );
-    }
-
-    private int getEnumValue(Enum<?> value) {
-        try {
-            Field field = value.getDeclaringClass().getField(value.name());
-            NativeEnumValue annotation = field.getAnnotation(NativeEnumValue.class);
-
-            if (annotation == null) {
-                throw new IllegalArgumentException(
-                        "Missing @NativeEnumValue on " + value.name()
-                );
-            }
-
-            return annotation.value();
-        } catch (NoSuchFieldException exception) {
-            throw new IllegalStateException(exception);
-        }
-    }
-
-    private Object getEnumConstant(Class<?> type, int value) {
-        for (Object constant : type.getEnumConstants()) {
-            Enum<?> enumValue = (Enum<?>) constant;
-
-            if (getEnumValue(enumValue) == value) {
-                return constant;
-            }
-        }
-
-        throw new IllegalArgumentException(
-                "Unknown native enum value: " + value
         );
     }
 

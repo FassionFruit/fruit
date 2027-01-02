@@ -4,8 +4,10 @@ import io.github.fassionfruit.annotation.NativeCallback;
 import io.github.fassionfruit.annotation.structure.NativeStructure;
 import io.github.fassionfruit.annotation.structure.NativeUnion;
 
+import java.lang.foreign.AddressLayout;
 import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.MemoryLayout;
+import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
 import java.lang.reflect.Method;
 
@@ -77,6 +79,29 @@ public final class NativeTypeMapper {
                 descriptor.returnLayout().orElseThrow(),
                 arguments
         );
+    }
+
+    /**
+     * Returns the zero value of the FFM carrier used for a Java type.
+     * @param type the Java type returned to native code
+     * @return the zero carrier value, or {@code null} for {@code void}
+     * @throws IllegalArgumentException if the type is not supported
+     */
+    public static Object zeroCarrier(Class<?> type) {
+        if (type == void.class) return null;
+
+        return switch (map(type)) {
+            case ValueLayout.OfByte _ -> (byte) 0;
+            case ValueLayout.OfShort _ -> (short) 0;
+            case ValueLayout.OfInt _ -> 0;
+            case ValueLayout.OfLong _ -> 0L;
+            case ValueLayout.OfFloat _ -> 0.0f;
+            case ValueLayout.OfDouble _ -> 0.0d;
+            case AddressLayout _ -> MemorySegment.NULL;
+            default -> throw new IllegalArgumentException(
+                    "Unsupported native type: " + type.getName()
+            );
+        };
     }
 
     /**

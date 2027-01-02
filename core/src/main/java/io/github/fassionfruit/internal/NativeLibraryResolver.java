@@ -5,11 +5,12 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Locale;
 
 /** Resolves platform-specific native library names and paths. */
 public final class NativeLibraryResolver {
 
-    private static final String OS = System.getProperty("os.name", "").toLowerCase();
+    private static final String OS = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
 
     private NativeLibraryResolver() {
     }
@@ -107,7 +108,7 @@ public final class NativeLibraryResolver {
     }
 
     private static String normalizeOs(String value) {
-        String os = value.toLowerCase();
+        String os = value.toLowerCase(Locale.ROOT);
         if (os.contains("mac") || os.contains("darwin")) {
             return "macos";
         }
@@ -123,7 +124,7 @@ public final class NativeLibraryResolver {
     }
 
     private static String normalizeArchitecture(String value) {
-        return switch (value.toLowerCase()) {
+        return switch (value.toLowerCase(Locale.ROOT)) {
             case "amd64", "x86_64", "x64" -> "x86_64";
             case "arm64", "aarch64" -> "aarch64";
             case "i386", "i486", "i586", "i686", "x86" -> "x86";

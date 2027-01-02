@@ -1,6 +1,5 @@
 import io.github.fassionfruit.FFM;
 import io.github.fassionfruit.annotation.NativeCallback;
-import io.github.fassionfruit.annotation.NativeErrno;
 import io.github.fassionfruit.annotation.NativeEnumValue;
 import io.github.fassionfruit.annotation.NativeErrno;
 import io.github.fassionfruit.annotation.NativeLibrary;
