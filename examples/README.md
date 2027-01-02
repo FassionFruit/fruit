@@ -41,7 +41,7 @@ java \
   examples.rust.AutoBindingExample
 ```
 
-The examples project is not included in Maven publications; only `api` and `core` are published by the root build.
+The examples project is not included in Maven publications; only `core` and `kotlin-dsl` are published by the root build.
 
 ## Cross-platform native builds
 
@@ -58,7 +58,7 @@ fassionfruit {
         build {
             system.set(NativeBuildSystem.CROSS)
             profile.set("Release")
-            target(
+            crossPlatform(
                 Platforms.WINDOWS_X86_64,
                 Platforms.WINDOWS_ARM64,
                 Platforms.MACOS_X86_64,

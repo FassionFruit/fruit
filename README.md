@@ -151,7 +151,7 @@ Generated methods can be called from both Java and Kotlin.
 |---|---|
 | C | Clang JSON AST |
 | C++ | Clang JSON AST (`extern "C"` exports) |
-| Rust | `syn` |
+| Rust | Source scan of `#[no_mangle]` / `#[unsafe(no_mangle)]` exports and `#[repr(C)]` types |
 
 Metadata is extracted from source declarations rather than relying on JNI or runtime reflection.
 
@@ -219,10 +219,11 @@ Build:
 ./gradlew build
 ```
 
-Run tests:
+Run tests (the Gradle plugin is an included build, so its tests run separately):
 
 ```bash
 ./gradlew test
+./gradlew :gradle-plugin:test
 ```
 
 On Windows:
@@ -232,14 +233,15 @@ On Windows:
 .\gradlew.bat test
 ```
 
-Some integration tests require a C compiler to build native test libraries.
+Integration tests require GCC. The `examples` module also needs Rust, MinGW-w64, and the `x86_64-pc-windows-gnu` Rust target because it cross-compiles for Windows; see the [Gradle Plugin Guide](gradle-plugin/README.md#cross-compilation-requirements).
 
 ## Project Structure
 
 | Module | Description |
 |---|---|
-| `api` | Compatibility artifact that transitively provides `core` |
 | `core` | FFM binding implementation and public annotations |
+| `kotlin-dsl` | Kotlin helpers on top of `core` |
+| `examples` | Runnable examples and auto-binding integration tests |
 | `native` | Native test libraries |
 | `gradle-plugin` | Gradle plugin for native builds and automatic binding generation |
 | `buildSrc` | Shared Gradle build logic |
@@ -257,8 +259,6 @@ However, production stability and long-term compatibility guarantees have not ye
 Contributions are welcome!
 
 Please read [CONTRIBUTING.md](CONTRIBUTING.md) before submitting changes.
-
-All contributors are expected to follow our [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Security
 
