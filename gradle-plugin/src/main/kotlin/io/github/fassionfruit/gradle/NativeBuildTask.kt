@@ -188,8 +188,8 @@ abstract class NativeBuildTask @Inject constructor(
         if (!cmake.isFile) return
 
         val librarySources = linkedMapOf<String, MutableSet<String>>()
-        val targetPattern = Regex("(?is)add_library\\s*\\(\\s*([A-Za-z0-9_]+)\\s+([^)]*)\\)")
-        targetPattern.findAll(cmake.readText()).forEach { match ->
+        val targetPattern = Regex("(?is)add_library\\s*\\(\\s*([A-Za-z0-9_.+-]+)\\s+([^)]*)\\)")
+        targetPattern.findAll(cmake.readText().replace(Regex("#[^\n]*"), "")).forEach { match ->
             val targetName = match.groupValues[1]
             val files = match.groupValues[2]
                 .split(Regex("\\s+"))
@@ -233,6 +233,16 @@ abstract class NativeBuildTask @Inject constructor(
                 throw GradleException("Could not parse Clang AST for ${sourceFile.name}", exception)
             }
 
+            val types = ClangTypeMapper(
+                collectNodes(root, setOf("TypedefDecl")).mapNotNull { typedef ->
+                    val name = typedef["name"] as? String ?: return@mapNotNull null
+                    val type = typedef["type"] as? Map<*, *> ?: return@mapNotNull null
+                    val target = (type["desugaredQualType"] ?: type["qualType"]) as? String
+                        ?: return@mapNotNull null
+                    name to target
+                }.toMap()
+            )
+
             val functions = collectNodes(root, setOf("FunctionDecl"))
                 .mapNotNull { node ->
                     val name = node["name"] as? String ?: return@mapNotNull null
@@ -249,17 +259,16 @@ abstract class NativeBuildTask @Inject constructor(
                     if (children.none { (it as? Map<*, *>)?.get("kind") == "CompoundStmt" }) {
                         return@mapNotNull null
                     }
-                    val functionType = (node["type"] as? Map<*, *>)?.let(::clangType)
+                    val functionType = (node["type"] as? Map<*, *>)?.get("qualType") as? String
                         ?: return@mapNotNull null
-                    val returnType = mapClangType(functionType.substringBefore('(').trim())
+                    val returnType = types.mapReturnType(functionType)
                         ?: return@mapNotNull null
                     val rawParameters = children.mapNotNull { it as? Map<*, *> }
                         .filter { it["kind"] == "ParmVarDecl" }
                     val parameters = mutableListOf<Map<String, String>>()
                     for ((index, parameter) in rawParameters.withIndex()) {
-                        val type = (parameter["type"] as? Map<*, *>)?.let(::clangType)
+                        val mapped = (parameter["type"] as? Map<*, *>)?.let(types::map)
                             ?: return@mapNotNull null
-                        val mapped = mapClangType(type) ?: return@mapNotNull null
                         parameters.add(
                             mapOf("name" to (parameter["name"] as? String ?: "arg$index"), "type" to mapped)
                         )
@@ -312,11 +321,10 @@ abstract class NativeBuildTask @Inject constructor(
                     val fields = children.mapNotNull { it as? Map<*, *> }
                         .filter { it["kind"] == "FieldDecl" }
                         .mapIndexed { index, field ->
-                            val type = (field["type"] as? Map<*, *>)?.let(::clangType)
-                                ?: "unsupported"
+                            val type = (field["type"] as? Map<*, *>)?.let(types::map)
                             mapOf(
                                 "name" to (field["name"] as? String ?: "_$index"),
-                                "type" to if (field["isBitfield"] == true) "unsupported" else (mapClangType(type) ?: "unsupported")
+                                "type" to if (field["isBitfield"] == true) "unsupported" else (type ?: "unsupported")
                             )
                         }
                     if (fields.isEmpty()) return@mapNotNull null
@@ -360,41 +368,10 @@ abstract class NativeBuildTask @Inject constructor(
     }
 
     private fun generateRustMetadata(source: File, output: File) {
-        val rustFiles = source.resolve("src").walkTopDown().filter { it.isFile && it.extension == "rs" }.toList()
+        val rustFiles = source.resolve("src").walkTopDown().filter { it.isFile && it.extension == "rs" }
+            .sortedBy { it.absolutePath }.toList()
         if (rustFiles.isEmpty()) return
-        val sourceText = rustFiles.joinToString("\n") { it.readText() }
-        val structureNames = Regex("#\\[repr\\(C(?:,\\s*packed(?:\\(\\d+\\))?)?\\)\\]\\s*pub\\s+(?:struct|union)\\s+(\\w+)")
-            .findAll(sourceText).map { it.groupValues[1] }.toSet()
-        val structures = mutableListOf<Map<String, Any>>()
-        val aggregatePattern = Regex("(?s)#\\[repr\\(C(?:,\\s*packed(?:\\(\\d+\\))?)?\\)\\]\\s*pub\\s+(struct|union)\\s+(\\w+)\\s*\\{([^}]*)}")
-        aggregatePattern.findAll(sourceText).forEach { match ->
-            val fields = Regex("pub\\s+(\\w+)\\s*:\\s*([^,]+),?").findAll(match.groupValues[3]).map { field ->
-                mapOf("name" to field.groupValues[1], "type" to (mapRustType(field.groupValues[2].trim(), structureNames) ?: "unsupported"))
-            }.toList()
-            if (fields.isNotEmpty()) structures.add(
-                mapOf("name" to match.groupValues[2], "kind" to match.groupValues[1], "representation" to "C", "packed" to match.value.contains("packed"), "fields" to fields)
-            )
-        }
-
-        val functions = mutableListOf<Map<String, Any>>()
-        val functionPattern = Regex("(?s)#\\[no_mangle]\\s*pub\\s+(?:unsafe\\s+)?extern\\s+\\\"C\\\"\\s+fn\\s+(\\w+)\\s*\\((.*?)\\)\\s*(?:->\\s*([^\\{]+))?\\s*\\{")
-        functionPattern.findAll(sourceText).forEach { match ->
-            val name = match.groupValues[1]
-            val parameters = mutableListOf<Map<String, String>>()
-            var supported = true
-            match.groupValues[2].split(',').map(String::trim).filter(String::isNotEmpty).forEachIndexed { index, parameter ->
-                val separator = parameter.indexOf(':')
-                if (separator < 1) { supported = false; return@forEachIndexed }
-                val parameterName = parameter.substring(0, separator).trim().removePrefix("mut ")
-                val parameterType = mapRustType(parameter.substring(separator + 1).trim(), structureNames)
-                if (parameterType == null) supported = false
-                else parameters.add(mapOf("name" to parameterName.ifBlank { "arg$index" }, "type" to parameterType))
-            }
-            val returnType = mapRustType(match.groupValues[3].ifBlank { "()" }.trim(), structureNames)
-            if (supported && returnType != null) functions.add(
-                mapOf("name" to name, "symbol" to name, "abi" to "C", "return" to returnType, "parameters" to parameters)
-            )
-        }
+        val extracted = RustMetadataExtractor.extract(rustFiles.joinToString("\n") { it.readText() })
 
         val crateName = cargoPackageName(source) ?: source.name
         val metadata = mapOf(
@@ -403,39 +380,11 @@ abstract class NativeBuildTask @Inject constructor(
             "target" to (activeNativeTarget?.rustTargetTriple ?: System.getProperty("os.arch") + "-" + System.getProperty("os.name")),
             "pointerWidth" to if (activeTarget.startsWith("i386") || activeTarget.startsWith("arm-") || activeTarget.startsWith("i686")) 32 else 64,
             "library" to crateName,
-            "functions" to functions,
-            "structures" to structures
+            "functions" to extracted.functions,
+            "structures" to extracted.structures
         )
         output.mkdirs()
         output.resolve("$crateName.ffm.json").writeText(JsonOutput.prettyPrint(JsonOutput.toJson(metadata)))
-    }
-
-    private fun mapRustType(raw: String, structures: Set<String>): String? {
-        val type = raw.replace(" ", "")
-        return when (type) {
-            "()" -> "void"
-            "i8", "u8" -> "i8"
-            "i16", "u16" -> "i16"
-            "i32", "u32" -> "i32"
-            "i64", "u64" -> "i64"
-            "f32" -> "f32"
-            "f64" -> "f64"
-            "usize" -> "u64"
-            "isize" -> "i64"
-            "c_char", "std::ffi::c_char", "core::ffi::c_char" -> "i8"
-            "c_void", "std::ffi::c_void", "core::ffi::c_void" -> "opaque"
-            "*constc_char", "*conststd::ffi::c_char", "*constcore::ffi::c_char" -> "string"
-            else -> when {
-                type.startsWith("*const") -> "pointer<${mapRustType(type.removePrefix("*const"), structures) ?: "opaque"}>"
-                type.startsWith("*mut") -> "pointer<${mapRustType(type.removePrefix("*mut"), structures) ?: "opaque"}>"
-                type.startsWith("[") && type.endsWith("]") -> {
-                    val parts = type.removePrefix("[").removeSuffix("]").split(';', limit = 2)
-                    if (parts.size != 2) null else mapRustType(parts[0], structures)?.let { "array<$it,${parts[1]}>" }
-                }
-                type in structures -> "struct:$type"
-                else -> null
-            }
-        }
     }
 
     private fun collectTagReferenceIds(node: Map<*, *>): Set<String> {
@@ -467,51 +416,12 @@ abstract class NativeBuildTask @Inject constructor(
         return result
     }
 
-    private fun clangType(type: Map<*, *>): String? =
-        type["desugaredQualType"] as? String ?: type["qualType"] as? String
-
     private fun targetPointerWidth(): Int {
         if (activeTarget.isBlank()) return System.getProperty("sun.arch.data.model").toIntOrNull() ?: 0
         return when (activeTarget.substringBefore('-').lowercase()) {
             "i386", "i486", "i586", "i686", "x86", "arm", "armv7" -> 32
             "x86_64", "amd64", "aarch64", "arm64", "riscv64" -> 64
             else -> System.getProperty("sun.arch.data.model").toIntOrNull() ?: 0
-        }
-    }
-
-    private fun mapClangType(rawType: String): String? {
-        val isConst = Regex("\\bconst\\b").containsMatchIn(rawType)
-        val type = rawType.replace(Regex("\\b(const|volatile|restrict|__restrict)\\b"), "")
-            .replace(Regex("\\s+"), " ").trim()
-        val array = Regex("^(.+)\\[(\\d+)]$").matchEntire(type)
-        if (array != null) {
-            val element = mapClangType(array.groupValues[1]) ?: return null
-            return "array<$element,${array.groupValues[2]}>"
-        }
-        if (type.endsWith("*")) {
-            val pointee = type.removeSuffix("*").trim()
-            if (isConst && pointee == "char") return "string"
-            val mapped = mapClangType(pointee) ?: "struct:${pointee.removePrefix("struct ").removePrefix("union ")}"
-            return "pointer<$mapped>"
-        }
-        if (type.startsWith("struct ") || type.startsWith("union ")) {
-            return "struct:${type.substringAfter(' ')}"
-        }
-        return when (type) {
-            "void" -> "void"
-            "char", "signed char" -> "i8"
-            "unsigned char" -> "u8"
-            "short", "short int", "signed short", "signed short int" -> "i16"
-            "unsigned short", "unsigned short int" -> "u16"
-            "int", "signed", "signed int" -> "i32"
-            "unsigned", "unsigned int" -> "u32"
-            "long long", "long long int", "signed long long", "signed long long int" -> "i64"
-            "unsigned long long", "unsigned long long int" -> "u64"
-            "size_t", "uintptr_t" -> "u64"
-            "ssize_t", "intptr_t" -> "i64"
-            "float" -> "f32"
-            "double" -> "f64"
-            else -> if (type.matches(Regex("[A-Za-z_][A-Za-z0-9_]*"))) "struct:$type" else null
         }
     }
 

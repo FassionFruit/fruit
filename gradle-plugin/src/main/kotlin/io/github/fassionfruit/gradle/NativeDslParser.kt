@@ -114,13 +114,6 @@ internal object NativeDslParser {
             }
         }
 
-        private fun expectWord(word: String) {
-            if (!source.startsWith(word, index) || source.getOrNull(index + word.length)?.let { it == '_' || it == '$' || it.isLetterOrDigit() } == true) {
-                fail("Expected '$word'")
-            }
-            index += word.length
-        }
-
         private fun expect(ch: Char) {
             if (peek() != ch) fail("Expected '$ch'")
             index++
@@ -128,6 +121,11 @@ internal object NativeDslParser {
 
         private fun peek(): Char? = source.getOrNull(index)
         private fun atEnd(): Boolean = index >= source.length
-        private fun fail(message: String): Nothing = throw GradleException("${file.path}:${index + 1}: $message")
+        private fun fail(message: String): Nothing {
+            val consumed = source.take(index)
+            val line = consumed.count { it == '\n' } + 1
+            val column = index - consumed.lastIndexOf('\n')
+            throw GradleException("${file.path}:$line:$column: $message")
+        }
     }
 }
