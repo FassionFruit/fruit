@@ -59,5 +59,8 @@ jobs:
       - name: Build and test
         run: ./gradlew build
 
+      - name: Test Gradle plugin
+        run: ./gradlew :gradle-plugin:test
+
       - name: Verify Javadocs
         run: ./gradlew :core:javadoc :kotlin-dsl:javadoc

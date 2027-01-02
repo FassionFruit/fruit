@@ -11,9 +11,13 @@ import java.lang.foreign.GroupLayout;
 import java.lang.foreign.MemoryLayout;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.MemoryLayout.PathElement;
+import java.lang.foreign.SequenceLayout;
+import java.lang.foreign.StructLayout;
+import java.lang.foreign.UnionLayout;
 import java.lang.reflect.Method;
 import java.lang.reflect.ParameterizedType;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -21,6 +25,13 @@ import java.util.Map;
 
 /** Builds and queries layouts for annotated native structures and unions. */
 public final class NativeStructureLayout {
+
+    private static final ClassValue<GroupLayout> LAYOUTS = new ClassValue<>() {
+        @Override
+        protected GroupLayout computeValue(Class<?> type) {
+            return createLayout(type);
+        }
+    };
 
     private NativeStructureLayout() {
     }
@@ -32,6 +43,10 @@ public final class NativeStructureLayout {
      * @throws IllegalArgumentException if the type or any field declaration is invalid
      */
     public static GroupLayout create(Class<?> type) {
+        return LAYOUTS.get(type);
+    }
+
+    private static GroupLayout createLayout(Class<?> type) {
         if (!type.isInterface()) {
             throw new IllegalArgumentException(
                     type.getName() + " must be an interface"
@@ -151,7 +166,19 @@ public final class NativeStructureLayout {
                             : map(field.type()).withName(field.name()))
                     .toArray(MemoryLayout[]::new);
 
-            return MemoryLayout.unionLayout(unionLayouts);
+            UnionLayout layout = MemoryLayout.unionLayout(unionLayouts);
+            long alignment = layout.byteAlignment();
+            long paddedSize = (layout.byteSize() + alignment - 1) / alignment * alignment;
+
+            if (paddedSize == layout.byteSize()) {
+                return layout;
+            }
+
+            // C rounds the size of a union up to its alignment; FFM leaves that to the caller.
+            MemoryLayout[] paddedLayouts = Arrays.copyOf(unionLayouts, unionLayouts.length + 1);
+            paddedLayouts[unionLayouts.length] = MemoryLayout.paddingLayout(paddedSize);
+
+            return MemoryLayout.unionLayout(paddedLayouts);
         }
 
         long offset = 0;
@@ -169,9 +196,11 @@ public final class NativeStructureLayout {
                 layout = map(field.type());
             }
 
-            long alignment = packed ? 1 : layout.byteAlignment();
+            if (packed) {
+                layout = withoutAlignment(layout);
+            }
 
-            layout = layout.withByteAlignment(alignment);
+            long alignment = layout.byteAlignment();
 
             long padding = (alignment - offset % alignment) % alignment;
 
@@ -299,8 +328,25 @@ public final class NativeStructureLayout {
         return elementType;
     }
 
-    private static long alignUp(long offset, long alignment) {
-        return ((offset + alignment - 1) / alignment) * alignment;
+    /** Keeps the internal offsets of a layout while allowing it to start at any address. */
+    private static MemoryLayout withoutAlignment(MemoryLayout layout) {
+        MemoryLayout result = switch (layout) {
+            case SequenceLayout sequence -> MemoryLayout.sequenceLayout(
+                    sequence.elementCount(),
+                    withoutAlignment(sequence.elementLayout())
+            );
+            case StructLayout structure -> MemoryLayout.structLayout(memberLayoutsWithoutAlignment(structure));
+            case UnionLayout union -> MemoryLayout.unionLayout(memberLayoutsWithoutAlignment(union));
+            default -> layout.withByteAlignment(1);
+        };
+
+        return layout.name().map(result::withName).orElse(result);
+    }
+
+    private static MemoryLayout[] memberLayoutsWithoutAlignment(GroupLayout layout) {
+        return layout.memberLayouts().stream()
+                .map(NativeStructureLayout::withoutAlignment)
+                .toArray(MemoryLayout[]::new);
     }
 
     private record FieldInfo(

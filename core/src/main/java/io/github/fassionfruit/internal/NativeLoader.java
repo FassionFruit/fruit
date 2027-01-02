@@ -20,8 +20,8 @@ import java.lang.reflect.Proxy;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.HashMap;
-
-import static java.lang.foreign.MemoryLayout.PathElement.groupElement;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
 
 /** Loads native libraries and creates annotation-driven binding proxies. */
 public final class NativeLoader {
@@ -111,6 +111,7 @@ public final class NativeLoader {
 
         private final SymbolLookup lookup;
         private final Map<Method, InvocationPlan> plans = new HashMap<>();
+        private final Map<Method, MethodHandle> defaultMethods = new ConcurrentHashMap<>();
 
         private final Map<String, String> symbolOverrides;
 
@@ -134,13 +135,6 @@ public final class NativeLoader {
         }
 
         @Override
-    /**
-         * invoke.
-         * @param proxy the proxy argument
-         * @param method the method argument
-         * @param args the args argument
-         * @return the invoke result
-         */
         public Object invoke(
                 Object proxy,
                 Method method,
@@ -159,13 +153,20 @@ public final class NativeLoader {
             }
 
             if (method.isDefault()) {
-                return MethodHandles.privateLookupIn(
-                        method.getDeclaringClass(),
-                        MethodHandles.lookup()
-                ).unreflectSpecial(
-                        method,
-                        method.getDeclaringClass()
-                ).bindTo(proxy).invokeWithArguments(
+                MethodHandle target = defaultMethods.get(method);
+
+                if (target == null) {
+                    target = MethodHandles.privateLookupIn(
+                            method.getDeclaringClass(),
+                            MethodHandles.lookup()
+                    ).unreflectSpecial(
+                            method,
+                            method.getDeclaringClass()
+                    );
+                    defaultMethods.put(method, target);
+                }
+
+                return target.bindTo(proxy).invokeWithArguments(
                         args == null ? EMPTY_ARGUMENTS : args
                 );
             }
@@ -188,36 +189,49 @@ public final class NativeLoader {
                     ? EMPTY_ARGUMENTS
                     : new Object[parameterTypes.length];
 
-            if (plan.requiresArena) {
-                try (Arena arena = Arena.ofConfined()) {
-                    convertArguments(
-                            method.getParameters(),
-                            args,
-                            nativeArguments,
-                            arena
-                    );
+            if (!plan.requiresArena) {
+                convertArguments(plan.parameters, args, nativeArguments, null, null);
 
-                    return invokeNative(plan, nativeArguments, arena);
-                }
+                return invokeNative(plan, nativeArguments, null);
             }
 
-            convertArguments(
-                    method.getParameters(),
-                    args,
-                    nativeArguments,
-                    null
-            );
+            AtomicReference<Throwable> callbackFailure = plan.hasCallback
+                    ? new AtomicReference<>()
+                    : null;
 
-            return invokeNative(plan, nativeArguments, null);
+            try (Arena arena = Arena.ofConfined()) {
+                convertArguments(plan.parameters, args, nativeArguments, arena, callbackFailure);
+
+                Object result = invokeNative(plan, nativeArguments, arena);
+
+                if (callbackFailure != null && callbackFailure.get() != null) {
+                    throw callbackFailure.get();
+                }
+
+                return result;
+            }
         }
 
         private void convertArguments(
                 Parameter[] parameters,
                 Object[] args,
                 Object[] nativeArguments,
-                Arena arena
+                Arena arena,
+                AtomicReference<Throwable> callbackFailure
         ) {
             for (int i = 0; i < parameters.length; i++) {
+                Class<?> type = parameters[i].getType();
+
+                if (args[i] != null && type.isAnnotationPresent(NativeCallback.class)) {
+                    nativeArguments[i] = NativeValueConverter.createCallbackStub(
+                            type,
+                            args[i],
+                            arena,
+                            throwable -> callbackFailure.compareAndSet(null, throwable)
+                    );
+                    continue;
+                }
+
                 nativeArguments[i] = NativeValueConverter.toNative(
                         parameters[i],
                         args[i],
@@ -318,12 +332,14 @@ public final class NativeLoader {
             }
 
             boolean requiresArena = captureErrno;
+            boolean hasCallback = false;
 
             for (Class<?> parameterType : parameterTypes) {
-                if (parameterType == String.class
-                        || parameterType.isAnnotationPresent(NativeCallback.class)) {
+                if (parameterType == String.class) {
                     requiresArena = true;
-                    break;
+                } else if (parameterType.isAnnotationPresent(NativeCallback.class)) {
+                    requiresArena = true;
+                    hasCallback = true;
                 }
             }
 
@@ -332,9 +348,11 @@ public final class NativeLoader {
 
             return new InvocationPlan(
                     invoker,
+                    method.getParameters(),
                     parameterTypes,
                     method.getReturnType(),
                     requiresArena,
+                    hasCallback,
                     primitiveOnly,
                     captureErrno
             );
@@ -384,24 +402,30 @@ public final class NativeLoader {
     private static class InvocationPlan {
 
         private final MethodHandle invoker;
+        private final Parameter[] parameters;
         private final Class<?>[] parameterTypes;
         private final Class<?> returnType;
         private final boolean requiresArena;
+        private final boolean hasCallback;
         private final boolean primitiveOnly;
         private final boolean captureErrno;
 
         private InvocationPlan(
                 MethodHandle invoker,
+                Parameter[] parameters,
                 Class<?>[] parameterTypes,
                 Class<?> returnType,
                 boolean requiresArena,
+                boolean hasCallback,
                 boolean primitiveOnly,
                 boolean captureErrno
         ) {
             this.invoker = invoker;
+            this.parameters = parameters;
             this.parameterTypes = parameterTypes;
             this.returnType = returnType;
             this.requiresArena = requiresArena;
+            this.hasCallback = hasCallback;
             this.primitiveOnly = primitiveOnly;
             this.captureErrno = captureErrno;
         }

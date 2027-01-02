@@ -1,7 +1,6 @@
 package io.github.fassionfruit.internal;
 
 import io.github.fassionfruit.annotation.NativeCallback;
-import io.github.fassionfruit.annotation.NativeEnumValue;
 import io.github.fassionfruit.annotation.NativePointer;
 import io.github.fassionfruit.annotation.structure.NativeStructure;
 import io.github.fassionfruit.annotation.structure.NativeUnion;
@@ -21,6 +20,7 @@ import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.lang.reflect.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 
 /** Converts Java binding values to and from FFM carrier values. */
 public final class NativeValueConverter {
@@ -113,7 +113,7 @@ public final class NativeValueConverter {
         }
 
         if (type.isEnum()) {
-            return getEnumValue((Enum<?>) value);
+            return NativeEnums.toNative((Enum<?>) value);
         }
 
         return value;
@@ -215,7 +215,7 @@ public final class NativeValueConverter {
         }
 
         if (type.isEnum()) {
-            return getEnumConstant(type, (int) value);
+            return NativeEnums.fromNative(type, (int) value);
         }
 
         return value;
@@ -234,6 +234,25 @@ public final class NativeValueConverter {
             Object callback,
             Arena arena
     ) {
+        return createCallbackStub(type, callback, arena, null);
+    }
+
+    /**
+     * Creates an upcall stub that reports failures instead of letting them terminate the JVM.
+     * @param type the callback interface annotated with {@link NativeCallback}
+     * @param callback the Java object implementing the callback interface
+     * @param arena the arena that owns the upcall stub
+     * @param failureHandler receives exceptions thrown while the callback runs, after which native code receives zero;
+     *                       {@code null} lets exceptions escape, which terminates the JVM
+     * @return the native function pointer for the callback
+     * @throws IllegalArgumentException if the callback interface is invalid or its method signature is unsupported
+     */
+    public static MemorySegment createCallbackStub(
+            Class<?> type,
+            Object callback,
+            Arena arena,
+            Consumer<Throwable> failureHandler
+    ) {
         CallbackPlan plan = CALLBACK_PLANS.computeIfAbsent(
                 type,
                 NativeValueConverter::createCallbackPlan
@@ -244,7 +263,8 @@ public final class NativeValueConverter {
                 0,
                 callback,
                 plan.invoker(),
-                arena
+                arena,
+                failureHandler
         );
 
         target = target.asCollector(
@@ -291,6 +311,7 @@ public final class NativeValueConverter {
                             Object.class,
                             MethodHandle.class,
                             Arena.class,
+                            Consumer.class,
                             Object[].class
                     )
             );
@@ -368,56 +389,47 @@ public final class NativeValueConverter {
             Object callback,
             MethodHandle callbackInvoker,
             Arena arena,
+            Consumer<Throwable> failureHandler,
             Object[] nativeArguments
     ) throws Throwable {
-        Class<?>[] parameterTypes = callbackInvoker.type().parameterArray();
-        Object[] arguments = new Object[parameterTypes.length - 1];
+        Class<?> returnType = callbackInvoker.type().returnType();
 
-        for (int i = 0; i < arguments.length; i++) {
-            arguments[i] = fromNative(
-                    parameterTypes[i + 1],
-                    nativeArguments[i]
-            );
-        }
-
-        Object result = callbackInvoker
-                .bindTo(callback)
-                .invokeWithArguments(arguments);
-
-        return toNative(
-                callbackInvoker.type().returnType(),
-                result,
-                arena
-        );
-    }
-
-    private static int getEnumValue(Enum<?> value) {
         try {
-            Field field = value.getDeclaringClass().getField(value.name());
-            NativeEnumValue annotation = field.getAnnotation(NativeEnumValue.class);
+            Object[] arguments = new Object[nativeArguments.length];
 
-            if (annotation == null) {
-                throw new IllegalArgumentException(
-                        "Missing @NativeEnumValue on " + value.name()
+            for (int i = 0; i < arguments.length; i++) {
+                arguments[i] = fromNative(
+                        callbackInvoker.type().parameterType(i + 1),
+                        nativeArguments[i]
                 );
             }
 
-            return annotation.value();
-        } catch (NoSuchFieldException exception) {
-            throw new IllegalStateException(exception);
+            Object result = callbackInvoker
+                    .bindTo(callback)
+                    .invokeWithArguments(arguments);
+
+            return toNativeResult(returnType, result, arena);
+        } catch (Throwable throwable) {
+            if (failureHandler == null) {
+                throw throwable;
+            }
+
+            failureHandler.accept(throwable);
+            return NativeTypeMapper.zeroCarrier(returnType);
         }
     }
 
-    private static <T> T getEnumConstant(Class<T> type, int value) {
-        for (Object constant : type.getEnumConstants()) {
-            Enum<?> enumValue = (Enum<?>) constant;
-
-            if (getEnumValue(enumValue) == value) {
-                return type.cast(constant);
-            }
-        }
-
-        throw new IllegalArgumentException("Unknown native enum value: " + value);
+    /**
+     * Converts the result of an upcall, mapping {@code null} to the zero value of the native carrier.
+     * @param type the declared Java return type
+     * @param value the value returned by the Java method
+     * @param arena the arena that owns returned strings
+     * @return the native carrier value, or {@code null} for {@code void}
+     */
+    public static Object toNativeResult(Class<?> type, Object value, Arena arena) {
+        return value == null
+                ? NativeTypeMapper.zeroCarrier(type)
+                : toNative(type, value, arena);
     }
 
     private record CallbackPlan(

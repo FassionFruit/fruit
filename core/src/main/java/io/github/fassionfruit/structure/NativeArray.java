@@ -1,11 +1,11 @@
 package io.github.fassionfruit.structure;
 
-import io.github.fassionfruit.annotation.NativeEnumValue;
 import io.github.fassionfruit.annotation.structure.NativeUnion;
+import io.github.fassionfruit.internal.NativeEnums;
 
+import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
-import java.lang.reflect.Field;
 
 /**
  * A bounded view over a fixed-size native array field.
@@ -18,17 +18,20 @@ public final class NativeArray<T> {
     private final MemorySegment segment;
     private final int length;
     private final long stride;
+    private final Arena stringArena;
 
     NativeArray(
             Class<T> componentType,
             MemorySegment segment,
             int length,
-            long stride
+            long stride,
+            Arena stringArena
     ) {
         this.componentType = componentType;
         this.segment = segment;
         this.length = length;
         this.stride = stride;
+        this.stringArena = stringArena;
     }
 
     /**
@@ -56,33 +59,35 @@ public final class NativeArray<T> {
         ) || componentType.isAnnotationPresent(NativeUnion.class)) {
             return NativeStructureHandler.create(
                     componentType,
-                    segment.asSlice(offset, stride)
+                    segment.asSlice(offset, stride),
+                    stringArena
             );
         }
 
         Object value;
 
         if (componentType == MemorySegment.class) {
-            value = segment.get(ValueLayout.ADDRESS, offset);
+            value = segment.get(ValueLayout.ADDRESS_UNALIGNED, offset);
         } else if (componentType == Byte.class) {
             value = segment.get(ValueLayout.JAVA_BYTE, offset);
         } else if (componentType == Short.class) {
-            value = segment.get(ValueLayout.JAVA_SHORT, offset);
+            value = segment.get(ValueLayout.JAVA_SHORT_UNALIGNED, offset);
         } else if (componentType == Character.class) {
-            value = (char) segment.get(ValueLayout.JAVA_SHORT, offset);
+            value = (char) segment.get(ValueLayout.JAVA_SHORT_UNALIGNED, offset);
         } else if (componentType == Integer.class) {
-            value = segment.get(ValueLayout.JAVA_INT, offset);
+            value = segment.get(ValueLayout.JAVA_INT_UNALIGNED, offset);
         } else if (componentType == Boolean.class) {
-            value = segment.get(ValueLayout.JAVA_INT, offset) != 0;
+            value = segment.get(ValueLayout.JAVA_INT_UNALIGNED, offset) != 0;
         } else if (componentType == Long.class) {
-            value = segment.get(ValueLayout.JAVA_LONG, offset);
+            value = segment.get(ValueLayout.JAVA_LONG_UNALIGNED, offset);
         } else if (componentType == Float.class) {
-            value = segment.get(ValueLayout.JAVA_FLOAT, offset);
+            value = segment.get(ValueLayout.JAVA_FLOAT_UNALIGNED, offset);
         } else if (componentType == Double.class) {
-            value = segment.get(ValueLayout.JAVA_DOUBLE, offset);
+            value = segment.get(ValueLayout.JAVA_DOUBLE_UNALIGNED, offset);
         } else if (componentType.isEnum()) {
-            value = getEnumConstant(
-                    segment.get(ValueLayout.JAVA_INT, offset)
+            value = NativeEnums.fromNative(
+                    componentType,
+                    segment.get(ValueLayout.JAVA_INT_UNALIGNED, offset)
             );
         } else {
             throw new IllegalArgumentException(
@@ -127,28 +132,28 @@ public final class NativeArray<T> {
 
         if (componentType == MemorySegment.class) {
             segment.set(
-                    ValueLayout.ADDRESS,
+                    ValueLayout.ADDRESS_UNALIGNED,
                     offset,
                     value == null ? MemorySegment.NULL : (MemorySegment) value
             );
         } else if (componentType == Byte.class) {
             segment.set(ValueLayout.JAVA_BYTE, offset, (Byte) value);
         } else if (componentType == Short.class) {
-            segment.set(ValueLayout.JAVA_SHORT, offset, (Short) value);
+            segment.set(ValueLayout.JAVA_SHORT_UNALIGNED, offset, (Short) value);
         } else if (componentType == Character.class) {
-            segment.set(ValueLayout.JAVA_SHORT, offset, (short) (char) value);
+            segment.set(ValueLayout.JAVA_SHORT_UNALIGNED, offset, (short) (char) value);
         } else if (componentType == Integer.class) {
-            segment.set(ValueLayout.JAVA_INT, offset, (Integer) value);
+            segment.set(ValueLayout.JAVA_INT_UNALIGNED, offset, (Integer) value);
         } else if (componentType == Boolean.class) {
-            segment.set(ValueLayout.JAVA_INT, offset, (Boolean) value ? 1 : 0);
+            segment.set(ValueLayout.JAVA_INT_UNALIGNED, offset, (Boolean) value ? 1 : 0);
         } else if (componentType == Long.class) {
-            segment.set(ValueLayout.JAVA_LONG, offset, (Long) value);
+            segment.set(ValueLayout.JAVA_LONG_UNALIGNED, offset, (Long) value);
         } else if (componentType == Float.class) {
-            segment.set(ValueLayout.JAVA_FLOAT, offset, (Float) value);
+            segment.set(ValueLayout.JAVA_FLOAT_UNALIGNED, offset, (Float) value);
         } else if (componentType == Double.class) {
-            segment.set(ValueLayout.JAVA_DOUBLE, offset, (Double) value);
+            segment.set(ValueLayout.JAVA_DOUBLE_UNALIGNED, offset, (Double) value);
         } else if (componentType.isEnum()) {
-            segment.set(ValueLayout.JAVA_INT, offset, getEnumValue((Enum<?>) value));
+            segment.set(ValueLayout.JAVA_INT_UNALIGNED, offset, NativeEnums.toNative((Enum<?>) value));
         } else {
             throw new IllegalArgumentException(
                     "Unsupported array component type: " + componentType.getName()
@@ -162,36 +167,5 @@ public final class NativeArray<T> {
                     "Index: " + index + ", Length: " + length
             );
         }
-    }
-
-    private int getEnumValue(Enum<?> value) {
-        try {
-            Field field = value.getDeclaringClass().getField(value.name());
-            NativeEnumValue annotation = field.getAnnotation(NativeEnumValue.class);
-
-            if (annotation == null) {
-                throw new IllegalArgumentException(
-                        "Missing @NativeEnumValue on " + value.name()
-                );
-            }
-
-            return annotation.value();
-        } catch (NoSuchFieldException exception) {
-            throw new IllegalStateException(exception);
-        }
-    }
-
-    private T getEnumConstant(int value) {
-        for (Object constant : componentType.getEnumConstants()) {
-            Enum<?> enumValue = (Enum<?>) constant;
-
-            if (getEnumValue(enumValue) == value) {
-                return componentType.cast(constant);
-            }
-        }
-
-        throw new IllegalArgumentException(
-                "Unknown native enum value: " + value
-        );
     }
 }

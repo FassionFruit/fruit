@@ -12,13 +12,14 @@ import java.lang.foreign.ValueLayout;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
-import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.List;
 
 /** Exports Java implementations as native-callable vtable structures. */
 public final class JvmStructureHandler {
 
+    private static final System.Logger LOGGER =
+            System.getLogger(JvmStructureHandler.class.getName());
     private static final Linker LINKER = Linker.nativeLinker();
     private static final MethodHandle INVOKE_JVM_METHOD =
             createInvokeJvmMethodHandle();
@@ -95,8 +96,7 @@ public final class JvmStructureHandler {
         target = MethodHandles.insertArguments(
                 target,
                 0,
-                implementation,
-                method,
+                createInvoker(implementation, method),
                 arena
         );
 
@@ -121,8 +121,7 @@ public final class JvmStructureHandler {
                     "invokeJvmMethod",
                     MethodType.methodType(
                             Object.class,
-                            Object.class,
-                            Method.class,
+                            MethodHandle.class,
                             Arena.class,
                             Object[].class
                     )
@@ -133,46 +132,50 @@ public final class JvmStructureHandler {
     }
 
     private static Object invokeJvmMethod(
-            Object implementation,
-            Method method,
+            MethodHandle invoker,
             Arena arena,
             Object[] nativeArguments
     ) {
+        Class<?> returnType = invoker.type().returnType();
+
         try {
-            Class<?>[] parameterTypes = method.getParameterTypes();
             Object[] arguments = new Object[nativeArguments.length];
 
             for (int i = 0; i < nativeArguments.length; i++) {
                 arguments[i] = NativeValueConverter.fromNative(
-                        parameterTypes[i],
+                        invoker.type().parameterType(i),
                         nativeArguments[i]
                 );
             }
 
-            Object result = method.invoke(implementation, arguments);
-
-            return NativeValueConverter.toNative(
-                    method.getReturnType(),
-                    result,
+            return NativeValueConverter.toNativeResult(
+                    returnType,
+                    invoker.invokeWithArguments(arguments),
                     arena
             );
-        } catch (Throwable ignored) {
-            return defaultValue(method.getReturnType());
+        } catch (Throwable throwable) {
+            // Letting the exception reach native code would terminate the JVM.
+            LOGGER.log(
+                    System.Logger.Level.WARNING,
+                    "Exported JVM method failed; returning zero to native code",
+                    throwable
+            );
+            return NativeTypeMapper.zeroCarrier(returnType);
         }
     }
 
-    private static Object defaultValue(Class<?> type) {
-        if (type == void.class) return null;
-        if (type == boolean.class) return false;
-        if (type == byte.class) return (byte) 0;
-        if (type == short.class) return (short) 0;
-        if (type == char.class) return '\0';
-        if (type == int.class) return 0;
-        if (type == long.class) return 0L;
-        if (type == float.class) return 0.0f;
-        if (type == double.class) return 0.0;
-
-        return null;
+    private static MethodHandle createInvoker(Object implementation, Method method) {
+        try {
+            return MethodHandles.privateLookupIn(
+                    method.getDeclaringClass(),
+                    MethodHandles.lookup()
+            ).unreflect(method).bindTo(implementation);
+        } catch (IllegalAccessException exception) {
+            throw new IllegalArgumentException(
+                    "Cannot access exported JVM method: " + method,
+                    exception
+            );
+        }
     }
 
     private static MethodType toMethodType(FunctionDescriptor descriptor) {

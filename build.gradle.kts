@@ -44,13 +44,13 @@ subprojects {
             }
         }
     }
-}
 
-tasks.withType<Javadoc>().configureEach {
-    (options as StandardJavadocDocletOptions).apply {
-        encoding = "UTF-8"
-        docEncoding = "UTF-8"
-        addStringOption("Xdoclint:all", "-quiet")
-        addBooleanOption("Werror", true)
+    tasks.withType<Javadoc>().configureEach {
+        (options as StandardJavadocDocletOptions).apply {
+            encoding = "UTF-8"
+            docEncoding = "UTF-8"
+            addStringOption("Xdoclint:all", "-quiet")
+            addBooleanOption("Werror", true)
+        }
     }
 }

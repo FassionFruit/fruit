@@ -1,4 +1,3 @@
-import com.sun.jdi.Value;
 import io.github.fassionfruit.FFM;
 import io.github.fassionfruit.annotation.NativeLibrary;
 import io.github.fassionfruit.annotation.NativeSymbol;
@@ -6,6 +5,8 @@ import io.github.fassionfruit.annotation.structure.NativeField;
 import io.github.fassionfruit.annotation.structure.NativeUnion;
 import io.github.fassionfruit.structure.NativeArray;
 import io.github.fassionfruit.structure.NativeStructureLayout;
+
+import org.junit.jupiter.api.Test;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
@@ -51,6 +52,7 @@ interface UnionTest {
     double nativeValueGetDecimal(NativeValue value);
 }
 
+@Test
 void main() {
     var nativeLibrary = FFM.load(UnionTest.class);
 
